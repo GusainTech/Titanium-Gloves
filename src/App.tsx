@@ -192,9 +192,15 @@ export default function App() {
             }`}
           >
             {/* Collapse Toggle Handle */}
-            <div className="mb-1.5 flex items-center justify-between px-1">
-              <div className="flex items-center gap-3 text-[11px] text-[#9ea8b8]">
-                <span className="truncate max-w-[60vw]">{snap.statusMessage}</span>
+            <div className="mb-1.5 flex items-end justify-between gap-3 px-1">
+              <div
+                className={`text-[11px] leading-snug ${
+                  snap.statusMessage.startsWith('Failed')
+                    ? 'max-w-[75vw] rounded border border-[#cf2323]/50 bg-[#241315]/95 px-2.5 py-1 text-[#ffd6d6]'
+                    : 'max-w-[65vw] truncate text-[#9ea8b8]'
+                }`}
+              >
+                {snap.statusMessage}
               </div>
               <button
                 type="button"

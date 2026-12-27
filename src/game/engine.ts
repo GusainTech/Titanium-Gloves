@@ -211,6 +211,7 @@ export class TitaniumGlovesEngine {
 
   private activeSession: XRSession | null = null;
   private activeSessionEndHandler: (() => void) | null = null;
+  private isLaunchingXR = false;
   private inXR = false;
   private previewActive = false;
   private gameState: GameState = 'idle';
@@ -326,11 +327,29 @@ export class TitaniumGlovesEngine {
     this.camera.position.set(0, 0.06, 1.05);
     this.camera.lookAt(0, -0.06, 0);
 
-    this.renderer = new THREE.WebGLRenderer({
+    // Create an XR-compatible WebGL2 context up front so HoloLens 2 Edge does not
+    // hit InvalidStateError inside Three.js WebXRManager.setSession().
+    const canvas = document.createElement('canvas');
+    const glOpts: WebGLContextAttributes & { xrCompatible?: boolean } = {
       antialias: !this.isSoftwareGl,
       alpha: true,
+      depth: true,
+      stencil: false,
       powerPreference: 'high-performance',
-    });
+      xrCompatible: true,
+    };
+    const glCtx =
+      canvas.getContext('webgl2', glOpts) ||
+      canvas.getContext('webgl', glOpts) ||
+      undefined;
+
+    this.renderer = glCtx
+      ? new THREE.WebGLRenderer({ canvas, context: glCtx, alpha: true, antialias: !this.isSoftwareGl })
+      : new THREE.WebGLRenderer({
+          antialias: !this.isSoftwareGl,
+          alpha: true,
+          powerPreference: 'high-performance',
+        });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height);
@@ -1052,8 +1071,99 @@ export class TitaniumGlovesEngine {
     this.emitSnapshot();
   }
 
+  private async attachXRSessionCompat(session: XRSession): Promise<void> {
+    // Ensure the WebGL context is XR-compatible before handing it to Three.js
+    const gl = this.renderer.getContext() as WebGL2RenderingContext & {
+      makeXRCompatible?: () => Promise<void>;
+    };
+    const attrs = gl.getContextAttributes?.() as (WebGLContextAttributes & { xrCompatible?: boolean }) | null;
+    if (typeof gl.makeXRCompatible === 'function' && attrs?.xrCompatible !== true) {
+      await gl.makeXRCompatible();
+    }
+
+    // Probe supported reference space BEFORE calling renderer.xr.setSession so we never
+    // double-register session listeners or call updateRenderState twice on fallback.
+    const refCandidates: XRReferenceSpaceType[] = ['local', 'local-floor', 'viewer'];
+    let selectedRefType: XRReferenceSpaceType = 'local';
+    let foundRef = false;
+    for (const refType of refCandidates) {
+      try {
+        await session.requestReferenceSpace(refType);
+        selectedRefType = refType;
+        foundRef = true;
+        break;
+      } catch {
+        // Try next fallback reference space
+      }
+    }
+    if (!foundRef) {
+      // Fall back to 'local' and let setSession surface the exact WebXR error
+      selectedRefType = 'local';
+    }
+    this.renderer.xr.setReferenceSpaceType(selectedRefType);
+
+    // Three.js 0.188 checks `'createProjectionLayer' in XRWebGLBinding.prototype` and attempts
+    // XRProjectionLayer + updateRenderState({ layers }) even when the WebXR 'layers' feature is
+    // not enabled on the session (which throws InvalidStateError on HoloLens 2 Edge).
+    // Temporarily delete the property (setting it to undefined leaves the `in` check true!) so
+    // Three.js uses the spec-compliant XRWebGLLayer baseLayer path matching the working prototype.
+    const enabled = (session as XRSession & { enabledFeatures?: Iterable<string> }).enabledFeatures;
+    const hasLayers = enabled ? Array.from(enabled).includes('layers') : false;
+    const bindingProto =
+      typeof window !== 'undefined'
+        ? (window as unknown as { XRWebGLBinding?: { prototype?: Record<string, unknown> } })
+            .XRWebGLBinding?.prototype
+        : undefined;
+    const originalDesc =
+      !hasLayers && bindingProto
+        ? Object.getOwnPropertyDescriptor(bindingProto, 'createProjectionLayer')
+        : undefined;
+    const shouldHideCreateProj = Boolean(bindingProto && originalDesc && originalDesc.configurable);
+
+    if (shouldHideCreateProj && bindingProto) {
+      delete bindingProto.createProjectionLayer;
+    }
+
+    try {
+      await this.renderer.xr.setSession(session);
+    } finally {
+      if (shouldHideCreateProj && bindingProto && originalDesc) {
+        Object.defineProperty(bindingProto, 'createProjectionLayer', originalDesc);
+      }
+    }
+  }
+
+  private restoreNonXrScene(statusMsg: string): void {
+    this.inXR = false;
+    this.gameState = 'idle';
+    this.handState.left.hasPrev = false;
+    this.handState.right.hasPrev = false;
+    this.clearArena();
+    this.hideAllMenus();
+    this.spatial.clearTracked();
+    this.spatialFloorRing.visible = false;
+    this.hudMesh.visible = false;
+    this.countdownMesh.visible = false;
+    this.fightBannerTimer = 0;
+    this.resumeTimer = 0;
+    this.scene.fog = new THREE.FogExp2(0x090b0e, 0.09);
+    this.renderer.setClearColor(0x090b0e, 1);
+    this.showcaseGroup.visible = true;
+    this.gloves.left.visible = false;
+    this.gloves.right.visible = false;
+    this.camera.fov = 54;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.set(0, 0.06, 1.05);
+    this.camera.lookAt(0, -0.06, 0);
+    this.statusMessage = statusMsg;
+    this.renderer.setAnimationLoop(null);
+    this.startNonXrLoop();
+    this.emitSnapshot();
+  }
+
   public async launchXR(mode: XrSessionMode): Promise<void> {
     this.audio.unlock();
+    if (this.isLaunchingXR) return;
     if (this.previewActive) this.stopPreviewArena();
     if (!navigator.xr) {
       this.statusMessage = 'WebXR API unavailable in this browser.';
@@ -1061,12 +1171,30 @@ export class TitaniumGlovesEngine {
       return;
     }
 
+    this.isLaunchingXR = true;
+    let createdSession: XRSession | null = null;
+
     try {
+      // End any lingering previous session cleanly before requesting a new one
+      if (this.activeSession) {
+        try {
+          if (this.activeSessionEndHandler) {
+            this.activeSession.removeEventListener('end', this.activeSessionEndHandler);
+            this.activeSessionEndHandler = null;
+          }
+          await this.activeSession.end();
+        } catch {
+          // Ignore if already ended
+        }
+        this.activeSession = null;
+      }
+
       this.statusMessage = `Requesting ${mode} session with hand tracking & spatial mapping...`;
       this.emitSnapshot();
 
       const session = await navigator.xr.requestSession(mode, {
         optionalFeatures: [
+          'local',
           'hand-tracking',
           'local-floor',
           'bounded-floor',
@@ -1077,6 +1205,7 @@ export class TitaniumGlovesEngine {
           'anchors',
         ],
       });
+      createdSession = session;
 
       this.activeSession = session;
       this.activeSessionEndHandler = () => {
@@ -1085,31 +1214,8 @@ export class TitaniumGlovesEngine {
         }
         this.activeSessionEndHandler = null;
         this.activeSession = null;
-        this.inXR = false;
-        this.gameState = 'idle';
-        this.handState.left.hasPrev = false;
-        this.handState.right.hasPrev = false;
-        this.clearArena();
-        this.hideAllMenus();
-        this.spatial.clearTracked();
-        this.spatialFloorRing.visible = false;
-        this.hudMesh.visible = false;
-        this.countdownMesh.visible = false;
-        this.fightBannerTimer = 0;
-        this.resumeTimer = 0;
-        this.scene.fog = new THREE.FogExp2(0x090b0e, 0.09);
-        this.renderer.setClearColor(0x090b0e, 1);
-        this.showcaseGroup.visible = true;
-        this.gloves.left.visible = false;
-        this.gloves.right.visible = false;
-        this.camera.fov = 54;
-        this.camera.updateProjectionMatrix();
-        this.camera.position.set(0, 0.06, 1.05);
-        this.camera.lookAt(0, -0.06, 0);
-        this.statusMessage = 'XR session ended.';
-        this.renderer.setAnimationLoop(null);
-        this.startNonXrLoop();
-        this.emitSnapshot();
+        this.isLaunchingXR = false;
+        this.restoreNonXrScene('XR session ended.');
       };
       session.addEventListener('end', this.activeSessionEndHandler);
 
@@ -1120,7 +1226,7 @@ export class TitaniumGlovesEngine {
       this.spatial.setDemoRoomVisible(false);
       this.renderer.setClearColor(0x000000, 0);
 
-      await this.renderer.xr.setSession(session);
+      await this.attachXRSessionCompat(session);
       this.inXR = true;
       this.gameState = 'idle';
       this.lockTimer = 0.35;
@@ -1135,9 +1241,19 @@ export class TitaniumGlovesEngine {
       });
       this.emitSnapshot();
     } catch (err) {
+      if (createdSession) {
+        if (this.activeSessionEndHandler) {
+          createdSession.removeEventListener('end', this.activeSessionEndHandler);
+          this.activeSessionEndHandler = null;
+        }
+        createdSession.end().catch(() => {});
+        this.activeSession = null;
+      }
       const e = err as { name?: string; message?: string };
-      this.statusMessage = `Failed (${mode}): ${e.name || ''} ${e.message || err}`;
-      this.emitSnapshot();
+      const detail = `Failed (${mode}): ${e.name || 'Error'} — ${e.message || String(err)}`;
+      this.restoreNonXrScene(detail);
+    } finally {
+      this.isLaunchingXR = false;
     }
   }
 
