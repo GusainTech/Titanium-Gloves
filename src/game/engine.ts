@@ -1193,9 +1193,9 @@ export class TitaniumGlovesEngine {
       this.emitSnapshot();
 
       const session = await navigator.xr.requestSession(mode, {
+        // Hand tracking is mandatory for this game on HoloLens 2
+        requiredFeatures: ['hand-tracking'],
         optionalFeatures: [
-          'local',
-          'hand-tracking',
           'local-floor',
           'bounded-floor',
           'unbounded',
