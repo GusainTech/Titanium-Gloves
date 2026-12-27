@@ -212,6 +212,7 @@ export class TitaniumGlovesEngine {
   private activeSession: XRSession | null = null;
   private activeSessionEndHandler: (() => void) | null = null;
   private isLaunchingXR = false;
+  private xrLaunchAttemptId = 0;
   private inXR = false;
   private previewActive = false;
   private gameState: GameState = 'idle';
@@ -328,10 +329,13 @@ export class TitaniumGlovesEngine {
     this.camera.lookAt(0, -0.06, 0);
 
     // Create an XR-compatible WebGL2 context up front so HoloLens 2 Edge does not
-    // hit InvalidStateError inside Three.js WebXRManager.setSession().
+    // hit InvalidStateError inside Three.js WebXRManager.setSession(). Disable MSAA
+    // on XR headsets (matching the working prototype) to avoid Adreno XRWebGLLayer issues.
+    const isXrDevice = /HoloLens|Windows NT.*ARM|Quest|Oculus|Pico/i.test(navigator.userAgent);
+    const useAntialias = !this.isSoftwareGl && !isXrDevice;
     const canvas = document.createElement('canvas');
     const glOpts: WebGLContextAttributes & { xrCompatible?: boolean } = {
-      antialias: !this.isSoftwareGl,
+      antialias: useAntialias,
       alpha: true,
       depth: true,
       stencil: false,
@@ -344,9 +348,9 @@ export class TitaniumGlovesEngine {
       undefined;
 
     this.renderer = glCtx
-      ? new THREE.WebGLRenderer({ canvas, context: glCtx, alpha: true, antialias: !this.isSoftwareGl })
+      ? new THREE.WebGLRenderer({ canvas, context: glCtx, alpha: true, antialias: useAntialias })
       : new THREE.WebGLRenderer({
-          antialias: !this.isSoftwareGl,
+          antialias: useAntialias,
           alpha: true,
           powerPreference: 'high-performance',
         });
@@ -673,6 +677,7 @@ export class TitaniumGlovesEngine {
     );
     return {
       inXR: this.inXR,
+      xrLaunching: this.isLaunchingXR,
       previewActive: this.previewActive,
       gameState: this.gameState,
       stance: this.stance,
@@ -1057,7 +1062,7 @@ export class TitaniumGlovesEngine {
 
     const message =
       arOk || vrOk
-        ? `Ready (AR=${arOk ? 'Yes' : 'No'}, VR=${vrOk ? 'Yes' : 'No'}). Hand tracking & spatial mapping enabled.`
+        ? `Ready (AR=${arOk ? 'Yes' : 'No'}, VR=${vrOk ? 'Yes' : 'No'}). Tap Start AR to launch.`
         : 'No XR headset detected. Open on HoloLens 2 Edge for MR, or try Preview Arena.';
 
     this.xrSupport = {
@@ -1071,6 +1076,24 @@ export class TitaniumGlovesEngine {
     this.emitSnapshot();
   }
 
+  private withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timerId = window.setTimeout(() => {
+        reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`));
+      }, ms);
+      promise.then(
+        (value) => {
+          window.clearTimeout(timerId);
+          resolve(value);
+        },
+        (err) => {
+          window.clearTimeout(timerId);
+          reject(err);
+        }
+      );
+    });
+  }
+
   private async attachXRSessionCompat(session: XRSession): Promise<void> {
     // Ensure the WebGL context is XR-compatible before handing it to Three.js
     const gl = this.renderer.getContext() as WebGL2RenderingContext & {
@@ -1078,29 +1101,8 @@ export class TitaniumGlovesEngine {
     };
     const attrs = gl.getContextAttributes?.() as (WebGLContextAttributes & { xrCompatible?: boolean }) | null;
     if (typeof gl.makeXRCompatible === 'function' && attrs?.xrCompatible !== true) {
-      await gl.makeXRCompatible();
+      await this.withTimeout(gl.makeXRCompatible(), 8000, 'WebGL XR compatibility');
     }
-
-    // Probe supported reference space BEFORE calling renderer.xr.setSession so we never
-    // double-register session listeners or call updateRenderState twice on fallback.
-    const refCandidates: XRReferenceSpaceType[] = ['local', 'local-floor', 'viewer'];
-    let selectedRefType: XRReferenceSpaceType = 'local';
-    let foundRef = false;
-    for (const refType of refCandidates) {
-      try {
-        await session.requestReferenceSpace(refType);
-        selectedRefType = refType;
-        foundRef = true;
-        break;
-      } catch {
-        // Try next fallback reference space
-      }
-    }
-    if (!foundRef) {
-      // Fall back to 'local' and let setSession surface the exact WebXR error
-      selectedRefType = 'local';
-    }
-    this.renderer.xr.setReferenceSpaceType(selectedRefType);
 
     // Three.js 0.188 checks `'createProjectionLayer' in XRWebGLBinding.prototype` and attempts
     // XRProjectionLayer + updateRenderState({ layers }) even when the WebXR 'layers' feature is
@@ -1125,7 +1127,10 @@ export class TitaniumGlovesEngine {
     }
 
     try {
-      await this.renderer.xr.setSession(session);
+      // Match the working HoloLens 2 prototype: configure baseLayer FIRST via setSession('local')
+      // rather than calling session.requestReferenceSpace() before updateRenderState().
+      this.renderer.xr.setReferenceSpaceType('local');
+      await this.withTimeout(this.renderer.xr.setSession(session), 10000, 'XR display layer setup');
     } finally {
       if (shouldHideCreateProj && bindingProto && originalDesc) {
         Object.defineProperty(bindingProto, 'createProjectionLayer', originalDesc);
@@ -1161,8 +1166,27 @@ export class TitaniumGlovesEngine {
     this.emitSnapshot();
   }
 
+  public cancelXRLaunch(): void {
+    if (!this.isLaunchingXR) return;
+    this.xrLaunchAttemptId += 1;
+    this.isLaunchingXR = false;
+    if (this.activeSession) {
+      if (this.activeSessionEndHandler) {
+        this.activeSession.removeEventListener('end', this.activeSessionEndHandler);
+        this.activeSessionEndHandler = null;
+      }
+      this.activeSession.end().catch(() => {});
+      this.activeSession = null;
+    }
+    this.restoreNonXrScene('XR launch cancelled. Tap Start AR to retry.');
+  }
+
   public async launchXR(mode: XrSessionMode): Promise<void> {
-    this.audio.unlock();
+    try {
+      this.audio.unlock();
+    } catch {
+      // Never let audio setup block WebXR launch
+    }
     if (this.isLaunchingXR) return;
     if (this.previewActive) this.stopPreviewArena();
     if (!navigator.xr) {
@@ -1171,6 +1195,7 @@ export class TitaniumGlovesEngine {
       return;
     }
 
+    const attemptId = ++this.xrLaunchAttemptId;
     this.isLaunchingXR = true;
     let createdSession: XRSession | null = null;
 
@@ -1182,29 +1207,39 @@ export class TitaniumGlovesEngine {
             this.activeSession.removeEventListener('end', this.activeSessionEndHandler);
             this.activeSessionEndHandler = null;
           }
-          await this.activeSession.end();
+          await this.withTimeout(this.activeSession.end(), 4000, 'Ending previous XR session');
         } catch {
           // Ignore if already ended
         }
         this.activeSession = null;
       }
 
-      this.statusMessage = `Requesting ${mode} session with hand tracking & spatial mapping...`;
+      if (this.xrLaunchAttemptId !== attemptId || this.disposed) return;
+
+      this.statusMessage = `Step 1/3: Requesting ${mode} session...`;
       this.emitSnapshot();
 
-      const session = await navigator.xr.requestSession(mode, {
-        // Hand tracking is mandatory for this game on HoloLens 2
-        requiredFeatures: ['hand-tracking'],
-        optionalFeatures: [
-          'local-floor',
-          'bounded-floor',
-          'unbounded',
-          'mesh-detection',
-          'plane-detection',
-          'hit-test',
-          'anchors',
-        ],
+      // Match the exact proven-working HoloLens 2 feature list (avoid unsupported/hanging
+      // optional features like hit-test, anchors, mesh-detection, plane-detection, or
+      // strict requiredFeatures that can stall or reject on HoloLens 2 Edge).
+      const sessionPromise = navigator.xr.requestSession(mode, {
+        optionalFeatures: ['hand-tracking', 'local-floor', 'unbounded'],
       });
+      // Prevent orphaned sessions if requestSession resolves after cancel/timeout
+      sessionPromise.then(
+        (lateSession) => {
+          if (this.xrLaunchAttemptId !== attemptId || this.disposed) {
+            lateSession.end().catch(() => {});
+          }
+        },
+        () => {}
+      );
+
+      const session = await this.withTimeout(sessionPromise, 25000, 'XR session request');
+      if (this.xrLaunchAttemptId !== attemptId || this.disposed) {
+        session.end().catch(() => {});
+        return;
+      }
       createdSession = session;
 
       this.activeSession = session;
@@ -1219,6 +1254,9 @@ export class TitaniumGlovesEngine {
       };
       session.addEventListener('end', this.activeSessionEndHandler);
 
+      this.statusMessage = 'Step 2/3: Attaching WebXR display layer...';
+      this.emitSnapshot();
+
       // Switch renderer to transparent optical see-through mode for HoloLens 2
       this.stopNonXrLoop();
       this.scene.fog = null;
@@ -1227,6 +1265,14 @@ export class TitaniumGlovesEngine {
       this.renderer.setClearColor(0x000000, 0);
 
       await this.attachXRSessionCompat(session);
+      if (this.xrLaunchAttemptId !== attemptId || this.disposed) {
+        session.end().catch(() => {});
+        return;
+      }
+
+      this.statusMessage = 'Step 3/3: Starting XR render loop...';
+      this.emitSnapshot();
+
       this.inXR = true;
       this.gameState = 'idle';
       this.lockTimer = 0.35;
@@ -1241,6 +1287,7 @@ export class TitaniumGlovesEngine {
       });
       this.emitSnapshot();
     } catch (err) {
+      if (this.xrLaunchAttemptId !== attemptId) return;
       if (createdSession) {
         if (this.activeSessionEndHandler) {
           createdSession.removeEventListener('end', this.activeSessionEndHandler);
@@ -1253,7 +1300,10 @@ export class TitaniumGlovesEngine {
       const detail = `Failed (${mode}): ${e.name || 'Error'} — ${e.message || String(err)}`;
       this.restoreNonXrScene(detail);
     } finally {
-      this.isLaunchingXR = false;
+      if (this.xrLaunchAttemptId === attemptId) {
+        this.isLaunchingXR = false;
+        this.emitSnapshot();
+      }
     }
   }
 

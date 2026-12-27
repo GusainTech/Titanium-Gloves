@@ -28,6 +28,7 @@ import type { EngineSnapshot } from './game/types';
 
 const INITIAL_SNAPSHOT: EngineSnapshot = {
   inXR: false,
+  xrLaunching: false,
   previewActive: false,
   gameState: 'idle',
   stance: 'orthodox',
@@ -194,10 +195,12 @@ export default function App() {
             {/* Collapse Toggle Handle */}
             <div className="mb-1.5 flex items-end justify-between gap-3 px-1">
               <div
-                className={`text-[11px] leading-snug ${
+                className={`text-xs leading-snug ${
                   snap.statusMessage.startsWith('Failed')
-                    ? 'max-w-[75vw] rounded border border-[#cf2323]/50 bg-[#241315]/95 px-2.5 py-1 text-[#ffd6d6]'
-                    : 'max-w-[65vw] truncate text-[#9ea8b8]'
+                    ? 'max-w-[75vw] rounded border border-[#cf2323]/60 bg-[#241315]/95 px-3 py-1.5 text-[#ffd6d6]'
+                    : snap.xrLaunching
+                      ? 'max-w-[75vw] rounded border border-[#c8a45d]/50 bg-[#231f16]/95 px-3 py-1.5 text-[#f3e3bd]'
+                      : 'max-w-[68vw] truncate text-[#a8b2c2]'
                 }`}
               >
                 {snap.statusMessage}
@@ -483,24 +486,37 @@ export default function App() {
 
               {/* Primary Launch Row */}
               <div className="mt-4 flex flex-col gap-2 border-t border-[#1f2530] pt-3.5 sm:flex-row">
-                <button
-                  type="button"
-                  disabled={!snap.xrSupport.arSupported}
-                  onClick={() => engineRef.current?.launchXR('immersive-ar')}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-md bg-[#f0f2f5] px-4 py-3 text-sm font-bold tracking-wide text-[#0a0c10] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-[#c8a45d] focus-visible:outline-none"
-                >
-                  <Glasses className="h-4 w-4" />
-                  Start AR
-                </button>
-                <button
-                  type="button"
-                  disabled={!snap.xrSupport.vrSupported}
-                  onClick={() => engineRef.current?.launchXR('immersive-vr')}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-md border border-[#3a4352] bg-[#1a2029] px-4 py-3 text-sm font-bold tracking-wide text-[#e6e9ef] transition-colors hover:border-[#c8a45d] disabled:cursor-not-allowed disabled:opacity-35 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-[#c8a45d] focus-visible:outline-none"
-                >
-                  <Glasses className="h-4 w-4" />
-                  Start VR (See-Through)
-                </button>
+                {snap.xrLaunching ? (
+                  <button
+                    type="button"
+                    onClick={() => engineRef.current?.cancelXRLaunch()}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-md border border-[#cf2323]/60 bg-[#241315] px-4 py-3 text-sm font-bold tracking-wide text-[#ffd6d6] transition-colors hover:border-[#cf2323] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-[#c8a45d] focus-visible:outline-none"
+                  >
+                    <Square className="h-3.5 w-3.5" />
+                    Cancel XR Launch
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!snap.xrSupport.arSupported}
+                      onClick={() => engineRef.current?.launchXR('immersive-ar')}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-md bg-[#f0f2f5] px-4 py-3 text-sm font-bold tracking-wide text-[#0a0c10] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-[#c8a45d] focus-visible:outline-none"
+                    >
+                      <Glasses className="h-4 w-4" />
+                      Start AR
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!snap.xrSupport.vrSupported}
+                      onClick={() => engineRef.current?.launchXR('immersive-vr')}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-md border border-[#3a4352] bg-[#1a2029] px-4 py-3 text-sm font-bold tracking-wide text-[#e6e9ef] transition-colors hover:border-[#c8a45d] disabled:cursor-not-allowed disabled:opacity-35 whitespace-nowrap focus-visible:ring-2 focus-visible:ring-[#c8a45d] focus-visible:outline-none"
+                    >
+                      <Glasses className="h-4 w-4" />
+                      Start VR (See-Through)
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => engineRef.current?.startPreviewArena()}

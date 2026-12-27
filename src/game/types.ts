@@ -140,6 +140,7 @@ export interface RoundSummary {
 
 export interface EngineSnapshot {
   inXR: boolean;
+  xrLaunching: boolean;
   previewActive: boolean;
   gameState: GameState;
   stance: Stance;
