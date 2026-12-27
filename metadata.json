@@ -1,0 +1,6 @@
+{
+  "name": "Titanium Gloves — MR Boxing Trainer",
+  "description": "Mixed reality focus mitt boxing trainer for Microsoft HoloLens 2 with WebXR hand tracking, spatial mapping, live glove calibration, and procedural audio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

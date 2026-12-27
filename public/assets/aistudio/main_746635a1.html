@@ -1,0 +1,2594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Titanium Gloves — MR Boxing Trainer</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #000;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: #e6e9ef;
+    }
+    #overlay {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+      background: #090b0e; z-index: 10; padding: 20px; overflow-y: auto;
+    }
+    .header { text-align: center; }
+    .brand {
+      margin: 0; font-size: 26px; font-weight: 800; letter-spacing: 5px;
+      color: #f3f5f8; text-transform: uppercase;
+    }
+    .sub {
+      margin: 5px 0 0; font-size: 12px; letter-spacing: 2.5px;
+      color: #7d8694; text-transform: uppercase;
+    }
+    .card {
+      width: 100%; max-width: 540px; background: #111419;
+      border: 1px solid #242a34; border-radius: 8px; padding: 16px 20px;
+      display: flex; flex-direction: column; gap: 13px;
+    }
+    .row-label {
+      font-size: 11px; font-weight: 700; letter-spacing: 2px;
+      color: #8b95a5; text-transform: uppercase; margin-bottom: 6px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .row-note {
+      font-size: 10px; letter-spacing: 0.8px; color: #c8a45d; text-transform: none; font-weight: 600;
+    }
+    .seg-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .seg-btn {
+      flex: 1; min-width: 100px; padding: 10px 8px; font-size: 13px; font-weight: 700;
+      letter-spacing: 1px; text-transform: uppercase;
+      background: #171b22; color: #9ea8b8;
+      border: 1px solid #2a313d; border-radius: 5px; cursor: pointer;
+    }
+    .seg-btn.active {
+      background: #222934; color: #ffffff; border-color: #c8a45d;
+    }
+    .slider-row {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 13px; color: #b7c0ce;
+    }
+    .slider-row input { flex: 1; accent-color: #c8a45d; height: 20px; }
+    .slider-row strong { min-width: 48px; text-align: right; color: #f3f5f8; }
+    .legend {
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      font-size: 11px; color: #8f99a8; border-top: 1px solid #1e232c; padding-top: 10px;
+    }
+    .dot {
+      display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+      margin-right: 6px; vertical-align: middle;
+    }
+    .dot-l { background: #1f6fe0; }
+    .dot-r { background: #cf2323; }
+    .dot-g { background: #c8a45d; }
+    .launch-row { display: flex; gap: 12px; width: 100%; max-width: 540px; }
+    .launch-btn {
+      flex: 1; padding: 15px 14px; font-size: 15px; font-weight: 800;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      border-radius: 6px; border: 1px solid transparent; cursor: pointer;
+    }
+    #arBtn { background: #f0f2f5; color: #0a0c10; }
+    #vrBtn { background: #1a2029; color: #e6e9ef; border-color: #3a4352; }
+    .launch-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    #status {
+      font-size: 13px; color: #9ea8b8; max-width: 540px;
+      text-align: center; white-space: pre-wrap; min-height: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="overlay">
+    <div class="header">
+      <h1 class="brand">Titanium Gloves</h1>
+      <div class="sub">Mixed Reality Focus Mitt Trainer</div>
+    </div>
+
+    <div class="card">
+      <div>
+        <div class="row-label">Boxing Stance</div>
+        <div class="seg-row">
+          <button class="seg-btn active" data-stance="orthodox">Orthodox (L Lead)</button>
+          <button class="seg-btn" data-stance="southpaw">Southpaw (R Lead)</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="row-label">
+          <span>Round Mode</span>
+          <span class="row-note" id="modeHint">Starts Medium (1.00x) → Pro → Champion</span>
+        </div>
+        <div class="seg-row" id="roundBtns">
+          <button class="seg-btn active" data-round="0">Endless Levels</button>
+          <button class="seg-btn" data-round="120">2 Min Round</button>
+          <button class="seg-btn" data-round="180">3 Min Pro</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="row-label">
+          <span>Training Pace</span>
+          <span class="row-note" id="paceHint">Used for Timed Rounds (2 / 3 Min)</span>
+        </div>
+        <div class="seg-row" id="speedBtns">
+          <button class="seg-btn" data-preset="0">Warm-Up</button>
+          <button class="seg-btn active" data-preset="1">Standard</button>
+          <button class="seg-btn" data-preset="2">Fight Pace</button>
+          <button class="seg-btn" data-preset="3">Pro</button>
+        </div>
+      </div>
+
+      <div class="slider-row">
+        <span>Fine Pace</span>
+        <input id="speedSlider" type="range" min="0.65" max="1.75" step="0.05" value="1.00" />
+        <strong id="speedVal">1.00x</strong>
+      </div>
+
+      <div class="legend">
+        <span><span class="dot dot-l"></span>Left / Blue Target</span>
+        <span><span class="dot dot-r"></span>Right / Red Target</span>
+        <span><span class="dot dot-g"></span>Gold Trim = Crossover</span>
+      </div>
+    </div>
+
+    <div class="launch-row">
+      <button id="arBtn" class="launch-btn" disabled>Start AR</button>
+      <button id="vrBtn" class="launch-btn" disabled>Start VR (See-Through)</button>
+    </div>
+    <div id="status">Checking HoloLens 2 WebXR support...</div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js";
+
+    // =========================================================================
+    // 1. CALIBRATION, ENDLESS PROGRESSION & PHYSICS CONFIG
+    // =========================================================================
+    const DEFAULT_CALIB = {
+      alignMode: "native",      // "native" | "wrist" | "palm"
+      showJointDots: false,
+      gloveScale: 0.58,
+      gloveForwardOffset: -0.008, // local -Z forward / +Z back
+      gloveDorsalOffset: 0.0,     // local +Y back of hand / -Y palm
+      glovePitchDeg: 0,
+      gloveYawDeg: 0,
+      gloveRollDeg: 0
+    };
+
+    function loadCalib() {
+      try {
+        const raw = localStorage.getItem("tg_calib_v12");
+        if (raw) return { ...DEFAULT_CALIB, ...JSON.parse(raw) };
+      } catch {}
+      return { ...DEFAULT_CALIB };
+    }
+    const CALIB = loadCalib();
+    function saveCalib() {
+      try { localStorage.setItem("tg_calib_v12", JSON.stringify(CALIB)); } catch {}
+    }
+
+    const PHYSICS = {
+      mittBaseSpeed: 2.75,      // m/s
+      dodgeBaseSpeed: 4.50,     // m/s (dodge lines significantly faster than pads)
+      hitboxRadius: 0.21,
+      bullseyeRadius: 0.088,
+      minPunchSpeed: 0.72
+    };
+
+    const SPEED_PRESETS = [
+      { name: "WARM-UP",    short: "0.75x", mult: 0.75 },
+      { name: "STANDARD",   short: "1.00x", mult: 1.00 },
+      { name: "FIGHT PACE", short: "1.30x", mult: 1.30 },
+      { name: "PRO",        short: "1.60x", mult: 1.60 }
+    ];
+
+    const ROUND_MODES = [
+      { label: "ENDLESS", sec: 0 },
+      { label: "2 MIN",   sec: 120 },
+      { label: "3 MIN",   sec: 180 }
+    ];
+
+    // Progressive Endless levels: starts Medium (1.00x) and ramps to Pro & Champion
+    const ENDLESS_LEVELS = [
+      { lvl: 1, name: "MEDIUM",     mult: 1.00, hits:   0, diagChance: 0.18, crossChance: 0.06, multiDodge: 0.24 },
+      { lvl: 2, name: "SHARP",      mult: 1.09, hits:  12, diagChance: 0.26, crossChance: 0.10, multiDodge: 0.32 },
+      { lvl: 3, name: "TEMPO",      mult: 1.18, hits:  26, diagChance: 0.34, crossChance: 0.15, multiDodge: 0.40 },
+      { lvl: 4, name: "FAST",       mult: 1.28, hits:  44, diagChance: 0.42, crossChance: 0.20, multiDodge: 0.48 },
+      { lvl: 5, name: "CONTENDER",  mult: 1.38, hits:  65, diagChance: 0.48, crossChance: 0.24, multiDodge: 0.56 },
+      { lvl: 6, name: "FIGHT PACE", mult: 1.48, hits:  90, diagChance: 0.54, crossChance: 0.28, multiDodge: 0.64 },
+      { lvl: 7, name: "PRO",        mult: 1.60, hits: 120, diagChance: 0.60, crossChance: 0.32, multiDodge: 0.72 },
+      { lvl: 8, name: "CHAMPION",   mult: 1.72, hits: 155, diagChance: 0.65, crossChance: 0.36, multiDodge: 0.80 }
+    ];
+
+    let currentPresetIdx = 1;
+    let currentRoundIdx = 0;   // Default: Endless Levels
+    let timedSpeedMult = 1.00;
+    let speedMult = 1.00;
+    let endlessLevel = 1;
+    let stance = "orthodox";
+
+    function isEndlessMode() { return ROUND_MODES[currentRoundIdx].sec === 0; }
+
+    function computeEndlessLevel(hits) {
+      let lvl = 1;
+      for (const entry of ENDLESS_LEVELS) {
+        if (hits >= entry.hits) lvl = entry.lvl;
+      }
+      return lvl;
+    }
+
+    function getEndlessProgress01(hits) {
+      const idx = Math.min(ENDLESS_LEVELS.length - 1, Math.max(0, endlessLevel - 1));
+      if (idx >= ENDLESS_LEVELS.length - 1) return 1.0;
+      const startHits = ENDLESS_LEVELS[idx].hits;
+      const nextHits = ENDLESS_LEVELS[idx + 1].hits;
+      return Math.max(0, Math.min(1, (hits - startHits) / Math.max(1, nextHits - startHits)));
+    }
+
+    function getActiveDifficulty() {
+      if (isEndlessMode()) {
+        return ENDLESS_LEVELS[Math.min(ENDLESS_LEVELS.length - 1, Math.max(0, endlessLevel - 1))];
+      }
+      // Timed rounds also get diagonal tilts, crossover pads, and 2/3-line dodge waves!
+      const t = Math.max(0, Math.min(1, (timedSpeedMult - 0.75) / 0.85));
+      return {
+        lvl: 0,
+        name: SPEED_PRESETS[currentPresetIdx] ? SPEED_PRESETS[currentPresetIdx].name : "CUSTOM",
+        mult: timedSpeedMult,
+        diagChance: 0.22 + t * 0.36,
+        crossChance: 0.08 + t * 0.24,
+        multiDodge: 0.26 + t * 0.44
+      };
+    }
+
+    function getBestKey() {
+      return isEndlessMode()
+        ? "tg_best_v12_ENDLESS"
+        : `tg_best_v12_${ROUND_MODES[currentRoundIdx].sec}_${Math.round(timedSpeedMult * 100)}`;
+    }
+    function loadPersonalBest() {
+      try { return Number(localStorage.getItem(getBestKey()) || 0); } catch { return 0; }
+    }
+    function savePersonalBest(val) {
+      try {
+        const prev = loadPersonalBest();
+        if (val > prev) { localStorage.setItem(getBestKey(), String(val)); return true; }
+      } catch {}
+      return false;
+    }
+
+    // =========================================================================
+    // 2. 2D PRE-LAUNCH UI WIRING
+    // =========================================================================
+    const overlay = document.getElementById("overlay");
+    const arBtn = document.getElementById("arBtn");
+    const vrBtn = document.getElementById("vrBtn");
+    const statusEl = document.getElementById("status");
+    const speedSlider = document.getElementById("speedSlider");
+    const speedVal = document.getElementById("speedVal");
+    const modeHint = document.getElementById("modeHint");
+    const paceHint = document.getElementById("paceHint");
+    const spdBtns = [...document.querySelectorAll("#speedBtns .seg-btn")];
+    const roundBtns = [...document.querySelectorAll("#roundBtns .seg-btn")];
+    const stanceBtns = [...document.querySelectorAll("[data-stance]")];
+    const log = (msg) => { statusEl.textContent = msg; console.log(msg); };
+
+    function updateModeHints() {
+      if (isEndlessMode()) {
+        modeHint.textContent = "Starts Medium (1.00x) → Pro → Champion";
+        paceHint.textContent = "Picking a pace switches to 2 Min Timed";
+      } else {
+        modeHint.textContent = `${ROUND_MODES[currentRoundIdx].label} Timed Round`;
+        paceHint.textContent = "Active pace + 2/3-line dodge waves";
+      }
+    }
+
+    function setSpeedPreset(idx) {
+      currentPresetIdx = idx;
+      timedSpeedMult = SPEED_PRESETS[idx].mult;
+      if (!isEndlessMode()) speedMult = timedSpeedMult;
+      speedSlider.value = timedSpeedMult.toFixed(2);
+      speedVal.textContent = timedSpeedMult.toFixed(2) + "x";
+      spdBtns.forEach((b, i) => b.classList.toggle("active", i === idx));
+      updateModeHints();
+      refreshLobbyVisuals();
+    }
+
+    spdBtns.forEach((btn) => {
+      btn.onclick = () => {
+        if (isEndlessMode()) {
+          currentRoundIdx = 1;
+          roundBtns.forEach((b, i) => b.classList.toggle("active", i === currentRoundIdx));
+        }
+        setSpeedPreset(Number(btn.dataset.preset));
+      };
+    });
+    speedSlider.oninput = () => {
+      timedSpeedMult = parseFloat(speedSlider.value);
+      if (!isEndlessMode()) speedMult = timedSpeedMult;
+      speedVal.textContent = timedSpeedMult.toFixed(2) + "x";
+      spdBtns.forEach((b) => b.classList.remove("active"));
+    };
+    roundBtns.forEach((btn, idx) => {
+      btn.onclick = () => {
+        currentRoundIdx = idx;
+        roundBtns.forEach((b, i) => b.classList.toggle("active", i === idx));
+        speedMult = isEndlessMode() ? ENDLESS_LEVELS[0].mult : timedSpeedMult;
+        updateModeHints();
+        refreshLobbyVisuals();
+      };
+    });
+    stanceBtns.forEach((btn) => {
+      btn.onclick = () => {
+        stance = btn.dataset.stance;
+        stanceBtns.forEach((b) => b.classList.toggle("active", b === btn));
+        refreshLobbyVisuals();
+      };
+    });
+    updateModeHints();
+
+    // =========================================================================
+    // 3. PROCEDURAL BOXING AUDIO ENGINE
+    // =========================================================================
+    let audioCtx = null;
+    let noiseBuffer = null;
+
+    function unlockAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const len = Math.floor(audioCtx.sampleRate * 0.8);
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function triggerBellStrike(startTime, decaySec, gainScale = 1.0) {
+      if (!audioCtx) return;
+      [820, 1265, 2115, 2860].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = i === 0 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, startTime);
+        g.gain.setValueAtTime((0.26 / (i + 1)) * gainScale, startTime);
+        g.gain.exponentialRampToValueAtTime(0.001, startTime + decaySec);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + decaySec + 0.03);
+      });
+      if (noiseBuffer) {
+        const clank = audioCtx.createBufferSource();
+        clank.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(3600, startTime);
+        bp.Q.value = 3.5;
+        const cg = audioCtx.createGain();
+        cg.gain.setValueAtTime(0.32 * gainScale, startTime);
+        cg.gain.exponentialRampToValueAtTime(0.001, startTime + 0.025);
+        clank.connect(bp).connect(cg).connect(audioCtx.destination);
+        clank.start(startTime);
+        clank.stop(startTime + 0.03);
+      }
+    }
+
+    function playTripleRingBell() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      triggerBellStrike(now,        0.34, 0.95);
+      triggerBellStrike(now + 0.22, 0.34, 1.00);
+      triggerBellStrike(now + 0.44, 1.12, 1.15);
+    }
+
+    function playSingleRingBell() {
+      if (!audioCtx) return;
+      triggerBellStrike(audioCtx.currentTime, 0.95, 1.05);
+    }
+
+    function playTenSecClapper() {
+      if (!audioCtx || !noiseBuffer) return;
+      const now = audioCtx.currentTime;
+      [0, 0.14, 0.28].forEach((offset) => {
+        const t = now + offset;
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(1450, t);
+        bp.Q.value = 4.5;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.75, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+        src.connect(bp).connect(g).connect(audioCtx.destination);
+        src.start(t); src.stop(t + 0.055);
+      });
+    }
+
+    function playCountdownTick(sec) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      if (sec <= 3) {
+        [880, 1320].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = i === 0 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(i === 0 ? 0.26 : 0.14, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.connect(g).connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.14);
+        });
+      } else {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(560, now);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.065);
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.085);
+      }
+    }
+
+    // Shot-specific realistic leather impact (jab snap, cross thud, hook slap, uppercut boom, body thump)
+    function playLeatherSmash(speed = 1.6, bullseye = false, shotKind = "cross") {
+      if (!audioCtx || !noiseBuffer) return;
+      const now = audioCtx.currentTime;
+      const p = Math.min(Math.max(speed / 2.1, 0.58), 1.48);
+
+      const baseFreq = shotKind === "body" ? 112
+                     : shotKind === "jab" ? 168
+                     : shotKind === "upper" ? 132
+                     : 146;
+      const slapFreq = shotKind === "hook" ? 1180
+                     : shotKind === "jab" ? 1320
+                     : shotKind === "body" ? 760
+                     : 1040;
+
+      const bodyOsc = audioCtx.createOscillator();
+      const bodyGain = audioCtx.createGain();
+      bodyOsc.type = "triangle";
+      bodyOsc.frequency.setValueAtTime(baseFreq * p, now);
+      bodyOsc.frequency.exponentialRampToValueAtTime(32, now + 0.14);
+      bodyGain.gain.setValueAtTime((shotKind === "body" ? 0.88 : 0.78) * Math.min(p, 1.15), now);
+      bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      bodyOsc.connect(bodyGain).connect(audioCtx.destination);
+      bodyOsc.start(now); bodyOsc.stop(now + 0.16);
+
+      const slap = audioCtx.createBufferSource();
+      slap.buffer = noiseBuffer;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime((bullseye ? slapFreq * 1.18 : slapFreq) * p, now);
+      bp.Q.value = shotKind === "hook" ? 1.4 : 1.15;
+      const sGain = audioCtx.createGain();
+      sGain.gain.setValueAtTime(0.75 * Math.min(p, 1.25), now);
+      sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      slap.connect(bp).connect(sGain).connect(audioCtx.destination);
+      slap.start(now); slap.stop(now + 0.095);
+
+      if (speed > 2.0 || bullseye) {
+        const snap = audioCtx.createBufferSource();
+        snap.buffer = noiseBuffer;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.setValueAtTime(2800, now);
+        const nGain = audioCtx.createGain();
+        nGain.gain.setValueAtTime(bullseye ? 0.50 : 0.36, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        snap.connect(hp).connect(nGain).connect(audioCtx.destination);
+        snap.start(now); snap.stop(now + 0.055);
+      }
+    }
+
+    function playGloveTap() {
+      if (!audioCtx || !noiseBuffer) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(125, now);
+      osc.frequency.exponentialRampToValueAtTime(52, now + 0.075);
+      g.gain.setValueAtTime(0.42, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.09);
+
+      const rustle = audioCtx.createBufferSource();
+      rustle.buffer = noiseBuffer;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(680, now);
+      bp.Q.value = 1.4;
+      const rg = audioCtx.createGain();
+      rg.gain.setValueAtTime(0.28, now);
+      rg.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      rustle.connect(bp).connect(rg).connect(audioCtx.destination);
+      rustle.start(now); rustle.stop(now + 0.075);
+    }
+
+    // Whip-lash + supersonic crack (layered slightly for double/triple dodge waves!)
+    function playWhipDodge(waveCount = 1) {
+      if (!audioCtx || !noiseBuffer) return;
+      const hits = Math.min(Math.max(1, waveCount), 3);
+      for (let h = 0; h < hits; h++) {
+        const now = audioCtx.currentTime + h * 0.065;
+        const scale = h === 0 ? 1.0 : 0.72;
+
+        const whoosh = audioCtx.createBufferSource();
+        whoosh.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.Q.value = 3.2;
+        bp.frequency.setValueAtTime(280, now);
+        bp.frequency.exponentialRampToValueAtTime(3000 + h * 350, now + 0.085);
+        bp.frequency.exponentialRampToValueAtTime(520, now + 0.145);
+        const wGain = audioCtx.createGain();
+        wGain.gain.setValueAtTime(0.01, now);
+        wGain.gain.exponentialRampToValueAtTime(0.54 * scale, now + 0.075);
+        wGain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        whoosh.connect(bp).connect(wGain).connect(audioCtx.destination);
+        whoosh.start(now); whoosh.stop(now + 0.16);
+
+        const crackT = now + 0.082;
+        const crack = audioCtx.createBufferSource();
+        crack.buffer = noiseBuffer;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.setValueAtTime(3200, crackT);
+        const cGain = audioCtx.createGain();
+        cGain.gain.setValueAtTime(0.85 * scale, crackT);
+        cGain.gain.exponentialRampToValueAtTime(0.001, crackT + 0.028);
+        crack.connect(hp).connect(cGain).connect(audioCtx.destination);
+        crack.start(crackT); crack.stop(crackT + 0.032);
+
+        const snapOsc = audioCtx.createOscillator();
+        const snapGain = audioCtx.createGain();
+        snapOsc.type = "sawtooth";
+        snapOsc.frequency.setValueAtTime(2200, crackT);
+        snapOsc.frequency.exponentialRampToValueAtTime(185, crackT + 0.026);
+        snapGain.gain.setValueAtTime(0.30 * scale, crackT);
+        snapGain.gain.exponentialRampToValueAtTime(0.001, crackT + 0.03);
+        snapOsc.connect(snapGain).connect(audioCtx.destination);
+        snapOsc.start(crackT); snapOsc.stop(crackT + 0.032);
+      }
+    }
+
+    function playLineCue(isMulti = false) {
+      if (!audioCtx || !noiseBuffer) return;
+      const pulses = isMulti ? 2 : 1;
+      for (let i = 0; i < pulses; i++) {
+        const now = audioCtx.currentTime + i * 0.095;
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.Q.value = 4.2;
+        bp.frequency.setValueAtTime(isMulti ? 520 : 420, now);
+        bp.frequency.exponentialRampToValueAtTime(isMulti ? 1420 : 1080, now + 0.09);
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(isMulti ? 0.22 : 0.17, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+        src.connect(bp).connect(g).connect(audioCtx.destination);
+        src.start(now); src.stop(now + 0.11);
+      }
+    }
+
+    function playLineClip() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      [88, 95].forEach((f) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.linearRampToValueAtTime(f * 0.6, now + 0.24);
+        g.gain.setValueAtTime(0.24, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.27);
+      });
+    }
+
+    function playMissWhiff() {
+      if (!audioCtx || !noiseBuffer) return;
+      const now = audioCtx.currentTime;
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.Q.value = 1.6;
+      bp.frequency.setValueAtTime(380, now);
+      bp.frequency.exponentialRampToValueAtTime(140, now + 0.10);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.15, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      src.connect(bp).connect(g).connect(audioCtx.destination);
+      src.start(now); src.stop(now + 0.12);
+    }
+
+    function playStreakCue() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      [660, 990].forEach((freq, idx) => {
+        const t = now + idx * 0.065;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.16, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.17);
+      });
+    }
+
+    function playLevelUpChime() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      [523, 659, 784, 1046].forEach((freq, idx) => {
+        const t = now + idx * 0.07;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = idx === 3 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.20, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.30);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + 0.32);
+      });
+    }
+
+    // =========================================================================
+    // 4. THREE.JS SCENE, GYM REFLECTION ENV & REALISTIC PBR LEATHER MATERIALS
+    // =========================================================================
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.04, 30);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: "high-performance" });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType("local");
+    document.body.appendChild(renderer.domElement);
+
+    function createGymEnvMap() {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext("2d");
+
+      const bg = ctx.createLinearGradient(0, 0, 0, 256);
+      bg.addColorStop(0.00, "#3a4352");
+      bg.addColorStop(0.45, "#191e26");
+      bg.addColorStop(0.55, "#12151a");
+      bg.addColorStop(1.00, "#2a2e36");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 256);
+
+      ctx.fillStyle = "#fff9ef";
+      ctx.fillRect(85, 16, 120, 24);
+      ctx.fillRect(305, 16, 120, 24);
+      ctx.fillStyle = "#dbeaff";
+      ctx.fillRect(195, 48, 122, 16);
+
+      ctx.fillStyle = "rgba(180, 200, 230, 0.45)";
+      ctx.fillRect(20, 96, 60, 42);
+      ctx.fillRect(430, 96, 60, 42);
+
+      const envTex = new THREE.CanvasTexture(c);
+      envTex.mapping = THREE.EquirectangularReflectionMapping;
+      envTex.colorSpace = THREE.SRGBColorSpace;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const rt = pmrem.fromEquirectangular(envTex);
+      envTex.dispose();
+      pmrem.dispose();
+      return rt.texture;
+    }
+    scene.environment = createGymEnvMap();
+
+    scene.add(new THREE.HemisphereLight(0xeef3fa, 0x262a33, 1.15));
+    const keyLight = new THREE.DirectionalLight(0xfff5e6, 2.1);
+    keyLight.position.set(1.4, 3.0, 2.2);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0xb5d0ff, 1.15);
+    rimLight.position.set(-1.9, 1.4, -1.5);
+    scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight(0xffffff, 0.65);
+    fillLight.position.set(0.0, -0.6, 2.0);
+    scene.add(fillLight);
+
+    function createLeatherMaps() {
+      const size = 512;
+      const bumpCanvas = document.createElement("canvas");
+      bumpCanvas.width = size; bumpCanvas.height = size;
+      const bctx = bumpCanvas.getContext("2d");
+
+      const roughCanvas = document.createElement("canvas");
+      roughCanvas.width = size; roughCanvas.height = size;
+      const rctx = roughCanvas.getContext("2d");
+
+      bctx.fillStyle = "#808080";
+      bctx.fillRect(0, 0, size, size);
+      rctx.fillStyle = "#525252";
+      rctx.fillRect(0, 0, size, size);
+
+      for (let i = 0; i < 6500; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const rad = 1.6 + Math.random() * 2.4;
+        const bVal = 135 + Math.floor(Math.random() * 55);
+        bctx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+        bctx.beginPath();
+        bctx.arc(x, y, rad, 0, Math.PI * 2);
+        bctx.fill();
+
+        const rVal = 64 + Math.floor(Math.random() * 44);
+        rctx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+        rctx.beginPath();
+        rctx.arc(x, y, rad * 0.9, 0, Math.PI * 2);
+        rctx.fill();
+      }
+
+      bctx.strokeStyle = "rgba(48,48,48,0.45)";
+      bctx.lineWidth = 1.2;
+      for (let i = 0; i < 65; i++) {
+        bctx.beginPath();
+        const x = Math.random() * size, y = Math.random() * size;
+        bctx.moveTo(x, y);
+        bctx.quadraticCurveTo(
+          x + (Math.random() - 0.5) * 65,
+          y + (Math.random() - 0.5) * 65,
+          x + (Math.random() - 0.5) * 90,
+          y + (Math.random() - 0.5) * 90
+        );
+        bctx.stroke();
+      }
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(2.5, 2.5);
+
+      const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+      roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+      roughnessMap.repeat.set(2.5, 2.5);
+
+      return { bumpMap, roughnessMap };
+    }
+    const { bumpMap: leatherBump, roughnessMap: leatherRough } = createLeatherMaps();
+
+    const leftLeatherMat = new THREE.MeshPhysicalMaterial({
+      color: 0x164ea3, emissive: 0x051530,
+      roughness: 0.34, roughnessMap: leatherRough,
+      metalness: 0.08, clearcoat: 0.72, clearcoatRoughness: 0.24,
+      bumpMap: leatherBump, bumpScale: 0.0032
+    });
+    const rightLeatherMat = new THREE.MeshPhysicalMaterial({
+      color: 0xa61919, emissive: 0x2a0505,
+      roughness: 0.34, roughnessMap: leatherRough,
+      metalness: 0.08, clearcoat: 0.72, clearcoatRoughness: 0.24,
+      bumpMap: leatherBump, bumpScale: 0.0032
+    });
+    const charcoalLeatherMat = new THREE.MeshPhysicalMaterial({
+      color: 0x22262e, emissive: 0x0b0d12,
+      roughness: 0.38, roughnessMap: leatherRough,
+      metalness: 0.06, clearcoat: 0.58, clearcoatRoughness: 0.28,
+      bumpMap: leatherBump, bumpScale: 0.0038
+    });
+    const strapDarkMat = new THREE.MeshPhysicalMaterial({
+      color: 0x16191f, emissive: 0x07080b,
+      roughness: 0.55, metalness: 0.05, clearcoat: 0.22,
+      bumpMap: leatherBump, bumpScale: 0.0022
+    });
+    const pipingStitchMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd0d6e0, emissive: 0x1e232b,
+      roughness: 0.35, metalness: 0.25, clearcoat: 0.45
+    });
+
+    const leftDotMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1f6fe0, emissive: 0x0d3678,
+      roughness: 0.32, roughnessMap: leatherRough,
+      metalness: 0.05, clearcoat: 0.65, clearcoatRoughness: 0.25,
+      bumpMap: leatherBump, bumpScale: 0.0024
+    });
+    const rightDotMat = new THREE.MeshPhysicalMaterial({
+      color: 0xcf2323, emissive: 0x5c0c0c,
+      roughness: 0.32, roughnessMap: leatherRough,
+      metalness: 0.05, clearcoat: 0.65, clearcoatRoughness: 0.25,
+      bumpMap: leatherBump, bumpScale: 0.0024
+    });
+    const leftPipingMat = new THREE.MeshPhysicalMaterial({
+      color: 0x2574e0, emissive: 0x0c2b59,
+      roughness: 0.3, clearcoat: 0.7
+    });
+    const rightPipingMat = new THREE.MeshPhysicalMaterial({
+      color: 0xc92626, emissive: 0x4a0d0d,
+      roughness: 0.3, clearcoat: 0.7
+    });
+    // Champagne gold piping highlights opposite-side crossover pads cleanly
+    const crossoverPipingMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd4af37, emissive: 0x523f0c,
+      roughness: 0.24, metalness: 0.65, clearcoat: 0.8
+    });
+    const sweetPipingMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf0f4f8, emissive: 0x4e5766,
+      roughness: 0.22, metalness: 0.35, clearcoat: 0.85
+    });
+    const hitFlashMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe6ecf2, emissive: 0x454f5e,
+      roughness: 0.25, clearcoat: 0.8
+    });
+
+    const leftSparkMat  = new THREE.MeshBasicMaterial({ color: 0x3b8eff });
+    const rightSparkMat = new THREE.MeshBasicMaterial({ color: 0xf03838 });
+    const goldSparkMat  = new THREE.MeshBasicMaterial({ color: 0xd9b366 });
+
+    function createCuffLabelMat() {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 96;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#111419";
+      ctx.fillRect(0, 0, 256, 96);
+      ctx.strokeStyle = "#c8a45d";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(8, 8, 240, 80);
+      ctx.fillStyle = "#f0f3f7";
+      ctx.font = "800 30px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("TITANIUM", 128, 42);
+      ctx.fillStyle = "#c8a45d";
+      ctx.font = "700 16px sans-serif";
+      ctx.fillText("PRO 14 OZ", 128, 69);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshPhysicalMaterial({
+        map: tex, roughness: 0.42, metalness: 0.18, clearcoat: 0.35
+      });
+    }
+    const cuffLabelMat = createCuffLabelMat();
+
+    const lineCoreMat  = new THREE.MeshBasicMaterial({ color: 0xffd6d6 });
+    const lineOuterMat = new THREE.MeshBasicMaterial({ color: 0xd91414, transparent: true, opacity: 0.78, depthWrite: false });
+    const emitterMat   = new THREE.MeshPhysicalMaterial({
+      color: 0x5c6675, roughness: 0.28, metalness: 0.78, clearcoat: 0.4
+    });
+
+    // Optional debug joint dots for Glove Fit calibration screen
+    const DEBUG_JOINT_DEFS = [
+      { key: "wrist",                          color: 0xf5c842 }, // Gold = wrist
+      { key: "index-finger-metacarpal",        color: 0x3b8eff }, // Blue = index knuckle base
+      { key: "middle-finger-metacarpal",       color: 0xffffff }, // White = palm center
+      { key: "pinky-finger-metacarpal",        color: 0xff4444 }, // Red = pinky knuckle base
+      { key: "middle-finger-phalanx-proximal", color: 0x33dd77 }  // Green = middle knuckle
+    ];
+    const debugDotGeo = new THREE.SphereGeometry(0.0085, 8, 8);
+    const debugDots = { left: {}, right: {} };
+    for (const side of ["left", "right"]) {
+      for (const def of DEBUG_JOINT_DEFS) {
+        const m = new THREE.Mesh(
+          debugDotGeo,
+          new THREE.MeshBasicMaterial({ color: def.color, depthTest: false })
+        );
+        m.renderOrder = 950;
+        m.visible = false;
+        scene.add(m);
+        debugDots[side][def.key] = m;
+      }
+    }
+
+    // =========================================================================
+    // 5. COMPACT SCULPTED PRO BOXING GLOVES
+    // =========================================================================
+    function buildSculptedGloveBodyGeo() {
+      const geo = new THREE.SphereGeometry(0.072, 26, 20);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        z *= 1.34;
+        if (z < -0.02) {
+          x *= 1.06;
+          y *= 0.92;
+          if (z < -0.072) z = -0.072 + (z + 0.072) * 0.42;
+        }
+        if (y > 0) {
+          y *= 0.96;
+        } else {
+          y *= 0.78;
+          if (z < 0.01) y += 0.008 * Math.cos(x * 12);
+        }
+        if (z > 0.025) {
+          const t = Math.min((z - 0.025) / 0.075, 1);
+          x *= (1 - t * 0.24);
+          y *= (1 - t * 0.26);
+        }
+        pos.setXYZ(i, x, y, z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+    const gloveBodyGeo = buildSculptedGloveBodyGeo();
+
+    function createProBoxingGlove(side) {
+      const root = new THREE.Group();
+      const leather = side === "left" ? leftLeatherMat : rightLeatherMat;
+      const thumbSign = side === "left" ? 1 : -1;
+
+      const fist = new THREE.Mesh(gloveBodyGeo, leather);
+      fist.position.set(0, 0.004, -0.025);
+      root.add(fist);
+
+      const fingerTuck = new THREE.Mesh(new THREE.CapsuleGeometry(0.031, 0.066, 10, 16), leather);
+      fingerTuck.rotation.z = Math.PI / 2;
+      fingerTuck.position.set(0, -0.034, -0.049);
+      root.add(fingerTuck);
+
+      const palmBar = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.086, 12), strapDarkMat);
+      palmBar.rotation.z = Math.PI / 2;
+      palmBar.position.set(0, -0.043, -0.011);
+      root.add(palmBar);
+
+      const thumbCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(thumbSign * 0.045, -0.018,  0.024),
+        new THREE.Vector3(thumbSign * 0.066, -0.021, -0.018),
+        new THREE.Vector3(thumbSign * 0.055, -0.015, -0.065)
+      ]);
+      const thumb = new THREE.Mesh(new THREE.TubeGeometry(thumbCurve, 16, 0.023, 14, false), leather);
+      root.add(thumb);
+      const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(0.023, 14, 12), leather);
+      thumbTip.position.set(thumbSign * 0.055, -0.015, -0.065);
+      root.add(thumbTip);
+
+      const thumbLock = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.012, 0.014), strapDarkMat);
+      thumbLock.position.set(thumbSign * 0.041, -0.018, -0.061);
+      root.add(thumbLock);
+
+      const wristCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.046, 0.082, 20), leather);
+      wristCuff.rotation.x = Math.PI / 2;
+      wristCuff.scale.set(1.06, 0.84, 1.0);
+      wristCuff.position.set(0, -0.002, 0.068);
+      root.add(wristCuff);
+
+      const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.052, 0.040, 20), strapDarkMat);
+      strap.rotation.x = Math.PI / 2;
+      strap.scale.set(1.07, 0.86, 1.0);
+      strap.position.set(0, -0.002, 0.074);
+      root.add(strap);
+
+      const cuffTrim = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.0035, 8, 24), pipingStitchMat);
+      cuffTrim.scale.set(1.06, 0.84, 1.0);
+      cuffTrim.position.set(0, -0.002, 0.108);
+      root.add(cuffTrim);
+
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.060, 0.023), cuffLabelMat);
+      label.rotation.x = -Math.PI / 2;
+      label.position.set(0, 0.044, 0.074);
+      root.add(label);
+
+      root.scale.setScalar(CALIB.gloveScale);
+      root.visible = false;
+      scene.add(root);
+      return root;
+    }
+
+    const gloves = {
+      left: createProBoxingGlove("left"),
+      right: createProBoxingGlove("right")
+    };
+
+    // =========================================================================
+    // 6. PEAR-SHAPED FOCUS MITT WITH PROUD 3D STITCHED RED/BLUE CENTER DOT
+    // =========================================================================
+    function createPearMittShape(scale = 1.0) {
+      const s = new THREE.Shape();
+      s.moveTo(0, -0.125 * scale);
+      s.bezierCurveTo( 0.068 * scale, -0.125 * scale,  0.102 * scale, -0.040 * scale,  0.102 * scale,  0.032 * scale);
+      s.bezierCurveTo( 0.102 * scale,  0.098 * scale,  0.058 * scale,  0.128 * scale,  0.000 * scale,  0.128 * scale);
+      s.bezierCurveTo(-0.058 * scale,  0.128 * scale, -0.102 * scale,  0.098 * scale, -0.102 * scale,  0.032 * scale);
+      s.bezierCurveTo(-0.102 * scale, -0.040 * scale, -0.068 * scale, -0.125 * scale,  0.000 * scale, -0.125 * scale);
+      return s;
+    }
+
+    function buildMittBodyGeo() {
+      const shape = createPearMittShape(1.0);
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.032,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.010,
+        bevelSegments: 5,
+        curveSegments: 28
+      });
+      geo.center();
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function buildMittPipingGeo() {
+      const pts2d = createPearMittShape(1.038).getSpacedPoints(52);
+      const pts3d = pts2d.map((p) => new THREE.Vector3(p.x, p.y, 0.018));
+      const curve = new THREE.CatmullRomCurve3(pts3d, true);
+      return new THREE.TubeGeometry(curve, 56, 0.0055, 8, true);
+    }
+
+    function buildTargetDotGeo() {
+      const geo = new THREE.CylinderGeometry(0.048, 0.0495, 0.006, 30);
+      geo.rotateX(Math.PI / 2);
+      geo.translate(0, 0.022, 0.0315);
+      return geo;
+    }
+
+    function buildTargetDotStitchGeo() {
+      const geo = new THREE.TorusGeometry(0.049, 0.0022, 6, 30);
+      geo.translate(0, 0.022, 0.034);
+      return geo;
+    }
+
+    function buildBackHoodGeo() {
+      const geo = new THREE.SphereGeometry(0.068, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55);
+      geo.rotateX(-Math.PI / 2);
+      geo.scale(0.95, 1.25, 0.65);
+      return geo;
+    }
+
+    const mittBodyGeo      = buildMittBodyGeo();
+    const mittPipingGeo    = buildMittPipingGeo();
+    const mittDotGeo       = buildTargetDotGeo();
+    const mittDotStitchGeo = buildTargetDotStitchGeo();
+    const mittHoodGeo      = buildBackHoodGeo();
+    const sparkGeo         = new THREE.BoxGeometry(0.014, 0.014, 0.014);
+
+    // =========================================================================
+    // 7. TRIPLE-MODE HAND ALIGNMENT (NATIVE / WRIST / PALM) + LIVE CALIBRATION
+    // =========================================================================
+    const handState = {
+      left:  { pos: new THREE.Vector3(), prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), active: false, hasPrev: false },
+      right: { pos: new THREE.Vector3(), prevPos: new THREE.Vector3(), vel: new THREE.Vector3(), active: false, hasPrev: false }
+    };
+
+    const slots = [0, 1].map((i) => {
+      const hand = renderer.xr.getHand(i);
+      const grip = renderer.xr.getControllerGrip(i);
+      const ctrl = renderer.xr.getController(i);
+      scene.add(hand, grip, ctrl);
+      const slot = { hand, grip, ctrl, side: null };
+      const onConnect = (e) => {
+        if (e.data && (e.data.handedness === "left" || e.data.handedness === "right")) {
+          slot.side = e.data.handedness;
+        }
+      };
+      hand.addEventListener("connected", onConnect);
+      ctrl.addEventListener("connected", onConnect);
+      return slot;
+    });
+
+    const _pWrist = new THREE.Vector3();
+    const _pMidProx = new THREE.Vector3();
+    const _pIndexM = new THREE.Vector3();
+    const _pPinkyM = new THREE.Vector3();
+    const _xAx = new THREE.Vector3();
+    const _yAx = new THREE.Vector3();
+    const _zAx = new THREE.Vector3();
+    const _basisM = new THREE.Matrix4();
+    const _dbgPos = new THREE.Vector3();
+
+    const _targetPos  = new THREE.Vector3();
+    const _targetQuat = new THREE.Quaternion();
+    const _localOff   = new THREE.Vector3();
+    const _calEuler   = new THREE.Euler();
+    const _calQuat    = new THREE.Quaternion();
+    const _knuckleHit = new THREE.Vector3();
+    const _rawVel     = new THREE.Vector3();
+
+    function readJoint(joints, name, out) {
+      const j = joints && joints[name];
+      if (j && j.visible) {
+        j.getWorldPosition(out);
+        if (out.lengthSq() > 0.0001) return true;
+      }
+      return false;
+    }
+
+    function updateGloveFromHand(slot, dt) {
+      const side = slot.side;
+      if (!side) return;
+      const hs = handState[side];
+      const glove = gloves[side];
+      const joints = slot.hand && slot.hand.joints;
+
+      for (const def of DEBUG_JOINT_DEFS) {
+        const dotMesh = debugDots[side][def.key];
+        if (CALIB.showJointDots && readJoint(joints, def.key, _dbgPos)) {
+          dotMesh.position.copy(_dbgPos);
+          dotMesh.visible = true;
+        } else {
+          dotMesh.visible = false;
+        }
+      }
+
+      let tracked = false;
+
+      // Mode 1: Rigid 4-joint palm-plane basis (stable even when closing fingers into a fist)
+      if (CALIB.alignMode === "palm" && joints) {
+        const okW = readJoint(joints, "wrist", _pWrist);
+        const okM = readJoint(joints, "middle-finger-phalanx-proximal", _pMidProx);
+        const okI = readJoint(joints, "index-finger-metacarpal", _pIndexM);
+        const okP = readJoint(joints, "pinky-finger-metacarpal", _pPinkyM);
+        if (okW && okM && okI && okP) {
+          _zAx.subVectors(_pWrist, _pMidProx);
+          if (_zAx.lengthSq() > 0.0004) {
+            _zAx.normalize();
+            if (side === "left") _xAx.subVectors(_pIndexM, _pPinkyM);
+            else _xAx.subVectors(_pPinkyM, _pIndexM);
+            if (_xAx.lengthSq() > 0.0001) {
+              _xAx.normalize();
+              _yAx.crossVectors(_zAx, _xAx);
+              if (_yAx.lengthSq() > 0.0001) {
+                _yAx.normalize();
+                _xAx.crossVectors(_yAx, _zAx).normalize();
+                _basisM.makeBasis(_xAx, _yAx, _zAx);
+                _targetQuat.setFromRotationMatrix(_basisM);
+                _targetPos.lerpVectors(_pWrist, _pMidProx, 0.56);
+                tracked = true;
+              }
+            }
+          }
+        }
+      }
+
+      // Mode 2: Wrist anchor directly (shifts forward along -Z so cuff wraps your real wrist)
+      if (!tracked && CALIB.alignMode === "wrist" && joints) {
+        const w = joints["wrist"];
+        if (w && w.visible) {
+          w.getWorldPosition(_targetPos);
+          if (_targetPos.lengthSq() > 0.0001) {
+            w.getWorldQuaternion(_targetQuat);
+            _localOff.set(0, 0, -0.068 * CALIB.gloveScale).applyQuaternion(_targetQuat);
+            _targetPos.add(_localOff);
+            tracked = true;
+          }
+        }
+      }
+
+      // Mode 3 (default / fallback): Native WebXR middle-finger-metacarpal joint directly
+      if (!tracked) {
+        const palm = joints && (joints["middle-finger-metacarpal"] || joints["wrist"]);
+        const source = (palm && palm.visible) ? palm : (slot.grip.visible ? slot.grip : slot.ctrl);
+        source.getWorldPosition(_targetPos);
+        if (_targetPos.lengthSq() <= 0.0001) return;
+        source.getWorldQuaternion(_targetQuat);
+        tracked = true;
+      }
+
+      // Symmetrical user calibration rotation (mirrored L/R on yaw & roll)
+      if (CALIB.glovePitchDeg !== 0 || CALIB.gloveYawDeg !== 0 || CALIB.gloveRollDeg !== 0) {
+        const s = side === "left" ? 1 : -1;
+        _calEuler.set(
+          THREE.MathUtils.degToRad(CALIB.glovePitchDeg),
+          THREE.MathUtils.degToRad(CALIB.gloveYawDeg * s),
+          THREE.MathUtils.degToRad(CALIB.gloveRollDeg * s)
+        );
+        _calQuat.setFromEuler(_calEuler);
+        _targetQuat.multiply(_calQuat);
+      }
+
+      if (CALIB.gloveForwardOffset !== 0 || CALIB.gloveDorsalOffset !== 0) {
+        _localOff.set(0, CALIB.gloveDorsalOffset, CALIB.gloveForwardOffset)
+          .applyQuaternion(_targetQuat);
+        _targetPos.add(_localOff);
+      }
+
+      glove.scale.setScalar(CALIB.gloveScale);
+
+      if (!glove.visible) {
+        glove.position.copy(_targetPos);
+        glove.quaternion.copy(_targetQuat);
+        glove.visible = true;
+      } else {
+        glove.position.lerp(_targetPos, 0.85);
+        glove.quaternion.slerp(_targetQuat, 0.85);
+      }
+
+      _knuckleHit.set(0, 0, -0.095 * CALIB.gloveScale)
+        .applyQuaternion(glove.quaternion)
+        .add(glove.position);
+
+      if (!hs.hasPrev) {
+        hs.prevPos.copy(_knuckleHit);
+        hs.pos.copy(_knuckleHit);
+        hs.vel.set(0, 0, 0);
+        hs.hasPrev = true;
+      } else {
+        hs.prevPos.copy(hs.pos);
+        hs.pos.copy(_knuckleHit);
+        _rawVel.subVectors(hs.pos, hs.prevPos).divideScalar(Math.max(dt, 0.001));
+        hs.vel.lerp(_rawVel, 0.62);
+      }
+      hs.active = true;
+    }
+
+    // =========================================================================
+    // 8. HUD, ALWAYS-ON-TOP COUNTDOWN DIAL, LOBBY, PAUSE & GLOVE FIT MENUS
+    // =========================================================================
+    const hudCanvas = document.createElement("canvas");
+    hudCanvas.width = 768; hudCanvas.height = 176;
+    const hudCtx = hudCanvas.getContext("2d");
+    const hudTex = new THREE.CanvasTexture(hudCanvas);
+    hudTex.colorSpace = THREE.SRGBColorSpace;
+    const hudMat = new THREE.MeshBasicMaterial({
+      map: hudTex, transparent: false, side: THREE.DoubleSide
+    });
+    const hudMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.156), hudMat);
+    hudMesh.visible = false;
+    hudMesh.frustumCulled = false;
+    scene.add(hudMesh);
+
+    let score = 0, streak = 0, bestStreak = 0, dodges = 0;
+    let hitsLanded = 0, mittsMissed = 0;
+    let hudAlertTimer = 0, hudGoldTimer = 0;
+    let lastHudCallout = "";
+    let roundRemaining = 0, clapperPlayed = false;
+
+    function formatClock(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${r < 10 ? "0" : ""}${r}`;
+    }
+
+    function updateHUD(callout = null) {
+      if (callout !== null) lastHudCallout = callout;
+      const borderCol = hudAlertTimer > 0 ? "#e02b2b" : (hudGoldTimer > 0 ? "#e6c16c" : "#3a4352");
+      const accentCol = hudAlertTimer > 0 ? "#e02b2b" : (hudGoldTimer > 0 ? "#f0cf78" : "#c8a45d");
+
+      hudCtx.fillStyle = "#0d1016";
+      hudCtx.fillRect(0, 0, 768, 176);
+      hudCtx.strokeStyle = borderCol;
+      hudCtx.lineWidth = hudAlertTimer > 0 ? 6 : 3;
+      hudCtx.strokeRect(3, 3, 762, 170);
+      hudCtx.fillStyle = accentCol;
+      hudCtx.fillRect(3, 3, 762, 6);
+
+      const isEndless = isEndlessMode();
+      hudCtx.fillStyle = "#8a94a6";
+      hudCtx.font = "700 19px sans-serif";
+      hudCtx.fillText("SCORE", 26, 38);
+      hudCtx.fillText("STREAK", 230, 38);
+      hudCtx.fillText("DODGES", 392, 38);
+      hudCtx.fillText(isEndless ? "LEVEL" : "CLOCK", 575, 38);
+
+      hudCtx.fillStyle = "#f2f5f8";
+      hudCtx.font = "800 44px sans-serif";
+      hudCtx.fillText(`${score}`, 26, 90);
+      hudCtx.fillStyle = accentCol;
+      hudCtx.fillText(`${streak}x`, 230, 90);
+      hudCtx.fillStyle = "#f2f5f8";
+      hudCtx.fillText(`${dodges}`, 392, 90);
+
+      if (isEndless) {
+        const diff = getActiveDifficulty();
+        hudCtx.fillStyle = "#c8a45d";
+        hudCtx.fillText(`L${diff.lvl}`, 575, 90);
+        hudCtx.fillStyle = "#8a94a6";
+        hudCtx.font = "700 17px sans-serif";
+        hudCtx.fillText(`${diff.mult.toFixed(2)}x`, 662, 86);
+      } else {
+        const displaySec = (gameState === "playing" || gameState === "paused")
+          ? roundRemaining
+          : ROUND_MODES[currentRoundIdx].sec;
+        hudCtx.fillStyle = (gameState === "playing" && displaySec <= 10) ? "#ff5c5c" : "#f2f5f8";
+        hudCtx.fillText(formatClock(displaySec), 575, 90);
+      }
+
+      // Thin divider line + Endless level-up progress fill
+      hudCtx.fillStyle = "#242b36";
+      hudCtx.fillRect(24, 110, 720, 4);
+      if (isEndless && gameState === "playing") {
+        const prog = getEndlessProgress01(hitsLanded);
+        hudCtx.fillStyle = accentCol;
+        hudCtx.fillRect(24, 110, Math.round(720 * prog), 4);
+      }
+
+      hudCtx.fillStyle = hudAlertTimer > 0 ? "#ff7a7a" : "#d2dae6";
+      hudCtx.font = "700 24px sans-serif";
+      const fallback = isEndless
+        ? `ENDLESS L${endlessLevel}  |  ${getActiveDifficulty().name}`
+        : `${stance.toUpperCase()}  |  ${getActiveDifficulty().name}`;
+      hudCtx.fillText(lastHudCallout || fallback, 26, 151);
+      hudTex.needsUpdate = true;
+    }
+
+    // Always-On-Top Countdown Dial (overrides hands cleanly every frame!)
+    const cdCanvas = document.createElement("canvas");
+    cdCanvas.width = 512; cdCanvas.height = 512;
+    const cdCtx = cdCanvas.getContext("2d");
+    const cdTex = new THREE.CanvasTexture(cdCanvas);
+    cdTex.colorSpace = THREE.SRGBColorSpace;
+    const cdMat = new THREE.MeshBasicMaterial({
+      map: cdTex,
+      transparent: false,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const countdownMesh = new THREE.Mesh(new THREE.CircleGeometry(0.22, 48), cdMat);
+    countdownMesh.visible = false;
+    countdownMesh.frustumCulled = false;
+    countdownMesh.renderOrder = 999;
+    scene.add(countdownMesh);
+
+    function drawCountdownDial(mainText, subText, progress01, isFinalThree) {
+      const cx = 256, cy = 256, r = 216;
+      cdCtx.fillStyle = "#0b0e14";
+      cdCtx.fillRect(0, 0, 512, 512);
+
+      cdCtx.strokeStyle = "#242b37";
+      cdCtx.lineWidth = 18;
+      cdCtx.beginPath();
+      cdCtx.arc(cx, cy, r, 0, Math.PI * 2);
+      cdCtx.stroke();
+
+      const arcCol = isFinalThree ? "#e02b2b" : "#c8a45d";
+      if (progress01 > 0.005) {
+        cdCtx.strokeStyle = arcCol;
+        cdCtx.lineWidth = 18;
+        cdCtx.lineCap = "round";
+        cdCtx.beginPath();
+        cdCtx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress01);
+        cdCtx.stroke();
+      }
+
+      cdCtx.fillStyle = mainText === "FIGHT" ? "#f0cf78" : "#f5f7fa";
+      cdCtx.font = mainText === "FIGHT" ? "900 108px sans-serif" : "900 168px sans-serif";
+      cdCtx.textAlign = "center";
+      cdCtx.textBaseline = "middle";
+      cdCtx.fillText(mainText, cx, cy - 16);
+
+      cdCtx.fillStyle = isFinalThree ? "#ff8888" : "#c8a45d";
+      cdCtx.font = "800 32px sans-serif";
+      cdCtx.fillText(subText, cx, cy + 108);
+
+      cdTex.needsUpdate = true;
+    }
+
+    function createLobbyPanel(title, subtitle, width = 0.16, height = 0.092) {
+      const group = new THREE.Group();
+      const c = document.createElement("canvas");
+      c.width = 320; c.height = 190;
+      const ctx = c.getContext("2d");
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+
+      function draw(active = false, accent = "#c8a45d", titleOverride = null, subOverride = null) {
+        const t = titleOverride !== null ? titleOverride : title;
+        const s = subOverride !== null ? subOverride : subtitle;
+        ctx.fillStyle = active ? "#222936" : "#12161e";
+        ctx.fillRect(0, 0, 320, 190);
+        ctx.strokeStyle = active ? accent : "#3b4556";
+        ctx.lineWidth = active ? 10 : 5;
+        ctx.strokeRect(4, 4, 312, 182);
+
+        ctx.fillStyle = active ? "#ffffff" : "#cfd6e0";
+        ctx.font = t.length > 9 ? "800 28px sans-serif" : "800 35px sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(t, 160, s ? 74 : 95);
+        if (s) {
+          ctx.fillStyle = active ? accent : "#8690a0";
+          ctx.font = "700 23px sans-serif";
+          ctx.fillText(s, 160, 128);
+        }
+        tex.needsUpdate = true;
+      }
+
+      const backing = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.018), strapDarkMat);
+      const face = new THREE.Mesh(
+        new THREE.PlaneGeometry(width - 0.004, height - 0.004),
+        new THREE.MeshBasicMaterial({ map: tex })
+      );
+      face.position.z = 0.010;
+      group.add(backing, face);
+      draw(false);
+      return { group, draw, radius: Math.max(width, height) * 0.52, cooldown: 0 };
+    }
+
+    function placePanel(btn, fwdDist, xOff, yOff) {
+      btn.group.position.copy(anchorPos)
+        .addScaledVector(forwardDir, fwdDist)
+        .addScaledVector(rightDir, xOff)
+        .add(new THREE.Vector3(0, yOff, 0));
+      btn.group.lookAt(anchorPos.clone().add(new THREE.Vector3(0, yOff, 0)));
+    }
+
+    // --- 3D Lobby Group ---
+    const lobbyGroup     = new THREE.Group();
+    const startPadBtn    = createLobbyPanel("START ROUND", "STRIKE TO BEGIN", 0.27, 0.118);
+    const stancePadBtn   = createLobbyPanel("ORTHODOX", "LEFT LEAD", 0.175, 0.082);
+    const roundPadBtn    = createLobbyPanel("ENDLESS", "L1 -> PRO", 0.175, 0.082);
+    const lobbyFitBtn    = createLobbyPanel("GLOVE FIT", "CALIBRATE", 0.165, 0.078);
+    const lobbyQuitBtn   = createLobbyPanel("QUIT", "EXIT XR", 0.155, 0.078);
+    const speedPadBtns   = SPEED_PRESETS.map((p) => createLobbyPanel(p.name, p.short, 0.155, 0.086));
+    lobbyGroup.add(startPadBtn.group, stancePadBtn.group, roundPadBtn.group, lobbyFitBtn.group, lobbyQuitBtn.group);
+    speedPadBtns.forEach((b) => lobbyGroup.add(b.group));
+    lobbyGroup.visible = false;
+    scene.add(lobbyGroup);
+
+    // --- 3D Pause Menu Group (Resume / Restart / Lobby / Glove Fit / Quit) ---
+    const pauseGroup      = new THREE.Group();
+    const pauseResumeBtn  = createLobbyPanel("RESUME", "CONTINUE", 0.25, 0.105);
+    const pauseRestartBtn = createLobbyPanel("RESTART", "NEW ROUND", 0.175, 0.086);
+    const pauseLobbyBtn   = createLobbyPanel("LOBBY", "CHANGE MODE", 0.175, 0.086);
+    const pauseFitBtn     = createLobbyPanel("GLOVE FIT", "ALIGN HANDS", 0.175, 0.086);
+    const pauseQuitBtn    = createLobbyPanel("QUIT", "EXIT SESSION", 0.175, 0.086);
+    pauseResumeBtn.draw(true, "#c8a45d");
+    pauseQuitBtn.draw(false, "#d62828");
+    pauseGroup.add(
+      pauseResumeBtn.group, pauseRestartBtn.group, pauseLobbyBtn.group,
+      pauseFitBtn.group, pauseQuitBtn.group
+    );
+    pauseGroup.visible = false;
+    scene.add(pauseGroup);
+
+    // --- 3D Live Glove Fit Calibrator Group ---
+    const calibGroup   = new THREE.Group();
+    const calModeBtn   = createLobbyPanel("MODE: NATIVE", "SWITCH", 0.185, 0.074);
+    const calDotsBtn   = createLobbyPanel("DOTS: OFF", "JOINTS", 0.150, 0.074);
+    const calDoneBtn   = createLobbyPanel("DONE", "SAVE & BACK", 0.160, 0.074);
+    const calResetBtn  = createLobbyPanel("RESET", "DEFAULTS", 0.135, 0.068);
+
+    const calYawDec    = createLobbyPanel("YAW -", "-6°", 0.122, 0.065);
+    const calYawInc    = createLobbyPanel("YAW +", "+6°", 0.122, 0.065);
+    const calPitchDec  = createLobbyPanel("PITCH -", "-6°", 0.122, 0.065);
+    const calPitchInc  = createLobbyPanel("PITCH +", "+6°", 0.122, 0.065);
+    const calRollDec   = createLobbyPanel("ROLL -", "-6°", 0.122, 0.065);
+    const calRollInc   = createLobbyPanel("ROLL +", "+6°", 0.122, 0.065);
+    const calDepthDec  = createLobbyPanel("BACK", "-1cm", 0.122, 0.065);
+    const calDepthInc  = createLobbyPanel("FWD", "+1cm", 0.122, 0.065);
+    const calUpDec     = createLobbyPanel("DOWN", "-1cm", 0.122, 0.065);
+    const calUpInc     = createLobbyPanel("UP", "+1cm", 0.122, 0.065);
+    const calSizeDec   = createLobbyPanel("SIZE -", "SMALLER", 0.122, 0.065);
+    const calSizeInc   = createLobbyPanel("SIZE +", "BIGGER", 0.122, 0.065);
+
+    calibGroup.add(
+      calModeBtn.group, calDotsBtn.group, calDoneBtn.group, calResetBtn.group,
+      calYawDec.group, calYawInc.group, calPitchDec.group, calPitchInc.group,
+      calRollDec.group, calRollInc.group, calDepthDec.group, calDepthInc.group,
+      calUpDec.group, calUpInc.group, calSizeDec.group, calSizeInc.group
+    );
+    calibGroup.visible = false;
+    scene.add(calibGroup);
+
+    const stopPadBtn = createLobbyPanel("PAUSE", "MENU", 0.14, 0.08);
+    stopPadBtn.draw(false, "#d62828");
+    stopPadBtn.group.visible = false;
+    scene.add(stopPadBtn.group);
+
+    function refreshLobbyVisuals() {
+      startPadBtn.draw(true, "#c8a45d");
+      stancePadBtn.draw(false, "#c8a45d", stance.toUpperCase(), stance === "orthodox" ? "LEFT LEAD" : "RIGHT LEAD");
+      roundPadBtn.draw(
+        isEndlessMode(), "#c8a45d",
+        ROUND_MODES[currentRoundIdx].label,
+        isEndlessMode() ? "L1 -> PRO" : "TIMED"
+      );
+      lobbyFitBtn.draw(false, "#c8a45d");
+      lobbyQuitBtn.draw(false, "#d62828");
+      speedPadBtns.forEach((b, i) => b.draw(!isEndlessMode() && i === currentPresetIdx, "#c8a45d"));
+    }
+
+    function refreshCalibVisuals() {
+      calModeBtn.draw(true, "#c8a45d", `MODE: ${CALIB.alignMode.toUpperCase()}`, "TAP TO SWITCH");
+      calDotsBtn.draw(CALIB.showJointDots, "#33ccff", CALIB.showJointDots ? "DOTS: ON" : "DOTS: OFF", "JOINTS");
+      calDoneBtn.draw(true, "#33cc77");
+      calResetBtn.draw(false, "#d62828");
+      updateHUD(
+        `Y:${CALIB.gloveYawDeg}° P:${CALIB.glovePitchDeg}° R:${CALIB.gloveRollDeg}°  |  D:${(CALIB.gloveForwardOffset*100).toFixed(1)}cm  U:${(CALIB.gloveDorsalOffset*100).toFixed(1)}cm  SZ:${CALIB.gloveScale.toFixed(2)}`
+      );
+    }
+    refreshLobbyVisuals();
+
+    // =========================================================================
+    // 9. AUTHENTIC IRL BOXING DRILLS, DIAGONAL TILTS & CROSSOVER PADS
+    // =========================================================================
+    const DRILLS = [
+      { name: "1 - 2",                  steps: [ { p: "1", d: 0.46 }, { p: "2", d: 0.96 } ] },
+      { name: "1 - 1 - 2",              steps: [ { p: "1", d: 0.36 }, { p: "1", d: 0.42 }, { p: "2", d: 0.98 } ] },
+      { name: "1 - 2 - 3",              steps: [ { p: "1", d: 0.44 }, { p: "2", d: 0.44 }, { p: "3", d: 1.02 } ] },
+      { name: "1 - 2 - 3 - 2",          steps: [ { p: "1", d: 0.42 }, { p: "2", d: 0.42 }, { p: "3", d: 0.46 }, { p: "2", d: 1.02 } ] },
+      { name: "2 - 3 - 2",              steps: [ { p: "2", d: 0.44 }, { p: "3", d: 0.44 }, { p: "2", d: 0.98 } ] },
+      { name: "1 - 2 - 5 - 2",          steps: [ { p: "1", d: 0.42 }, { p: "2", d: 0.44 }, { p: "5", d: 0.48 }, { p: "2", d: 1.02 } ] },
+      { name: "1 - 6 - 3 - 2",          steps: [ { p: "1", d: 0.44 }, { p: "6", d: 0.48 }, { p: "3", d: 0.44 }, { p: "2", d: 1.02 } ] },
+      { name: "1 - 2 - 3b - 3",         steps: [ { p: "1", d: 0.44 }, { p: "2", d: 0.44 }, { p: "3b", d: 0.50 }, { p: "3", d: 1.02 } ] },
+      { name: "1 - 2  SLIP  2 - 3",     steps: [ { p: "1", d: 0.44 }, { p: "2", d: 0.56 }, { dodge: "slip", d: 0.92 }, { p: "2", d: 0.44 }, { p: "3", d: 1.02 } ] },
+      { name: "1 - 2 - 3  ROLL  3 - 2", steps: [ { p: "1", d: 0.42 }, { p: "2", d: 0.44 }, { p: "3", d: 0.58 }, { dodge: "roll", d: 0.94 }, { p: "3", d: 0.44 }, { p: "2", d: 1.02 } ] },
+      { name: "1 - 2 - 1 - 2 - 1 - 2",  steps: [ { p: "1", d: 0.34 }, { p: "2", d: 0.34 }, { p: "1", d: 0.34 }, { p: "2", d: 0.34 }, { p: "1", d: 0.34 }, { p: "2", d: 1.05 } ] },
+      { name: "1 - 2 - 4d - 3d",        steps: [ { p: "1", d: 0.42 }, { p: "2", d: 0.44 }, { p: "4d", d: 0.50 }, { p: "3d", d: 1.04 } ] },
+      { name: "1b - 2 - 3 - 4",         steps: [ { p: "1b", d: 0.48 }, { p: "2", d: 0.44 }, { p: "3", d: 0.46 }, { p: "4", d: 1.04 } ] }
+    ];
+
+    function resolvePunchSpec(code, diff) {
+      const lead = stance === "orthodox" ? "left" : "right";
+      const rear = stance === "orthodox" ? "right" : "left";
+      const isLead = code.startsWith("1") || code.startsWith("3") || code.startsWith("5");
+      const side = isLead ? lead : rear;
+      const baseS = side === "left" ? -1 : 1; // -1 = left side (-X), +1 = right side (+X)
+
+      const isBody = code.includes("b");
+      // Random opposite-side crossover target on head shots (e.g., Blue dot on Right side or Red dot on Left side)
+      const isCrossover = !isBody && (Math.random() < diff.crossChance);
+      const s = isCrossover ? -baseS : baseS;
+      const useDiag = code.endsWith("d") || (!isBody && Math.random() < diff.diagChance);
+      const baseCode = code.replace("d", "");
+
+      let spec;
+      switch (baseCode) {
+        case "1":
+          spec = {
+            side, style: isCrossover ? "CROSSOVER JAB" : (useDiag ? "DIAG JAB" : "JAB"), shotKind: "jab",
+            x: s * (isCrossover ? 0.14 : 0.11), y: -0.06, rotY: s * 0.16, rotX: 0.04,
+            rotZ: useDiag ? s * 0.48 : 0
+          };
+          break;
+        case "2":
+          spec = {
+            side, style: isCrossover ? "CROSSOVER 2" : (useDiag ? "DIAG CROSS" : "CROSS"), shotKind: "cross",
+            x: s * (isCrossover ? 0.15 : 0.12), y: -0.07, rotY: s * 0.08, rotX: 0.04,
+            rotZ: useDiag ? -s * 0.50 : 0
+          };
+          break;
+        case "1b":
+          spec = {
+            side, style: "BODY JAB", shotKind: "body",
+            x: s * 0.10, y: -0.34, rotY: s * 0.12, rotX: -0.14, rotZ: useDiag ? s * 0.35 : 0
+          };
+          break;
+        case "2b":
+          spec = {
+            side, style: "BODY CROSS", shotKind: "body",
+            x: s * 0.12, y: -0.34, rotY: s * 0.08, rotX: -0.16, rotZ: useDiag ? -s * 0.35 : 0
+          };
+          break;
+        case "3":
+        case "4":
+          spec = {
+            side, style: useDiag ? "DIAG HOOK" : (isLead ? "LEAD HOOK" : "REAR HOOK"), shotKind: "hook",
+            x: s * (isCrossover ? 0.21 : 0.24), y: useDiag ? -0.03 : -0.06,
+            rotY: s * (isCrossover ? 0.55 : 1.18),
+            rotX: useDiag ? 0.28 : 0.04,
+            rotZ: useDiag ? -s * 0.62 : -s * 0.10
+          };
+          break;
+        case "3b":
+        case "4b":
+          spec = {
+            side, style: "BODY HOOK", shotKind: "body",
+            x: s * 0.23, y: -0.33, rotY: s * 1.12, rotX: -0.06, rotZ: -s * 0.26
+          };
+          break;
+        case "5":
+        case "6":
+          spec = {
+            side, style: useDiag ? "DIAG UPPER" : "UPPERCUT", shotKind: "upper",
+            x: s * 0.11, y: -0.23, rotY: s * (useDiag ? 0.48 : 0.12),
+            rotX: useDiag ? 0.72 : 0.96,
+            rotZ: useDiag ? -s * 0.45 : 0
+          };
+          break;
+        default:
+          spec = {
+            side, style: "STRIKE", shotKind: "cross",
+            x: s * 0.12, y: -0.07, rotY: s * 0.08, rotX: 0, rotZ: 0
+          };
+      }
+
+      if (isCrossover) {
+        // Angle mitt face back toward the punching shoulder (baseS < 0 turns +Z toward -X left shoulder)
+        spec.rotY = baseS * 0.28;
+        if (!spec.style.includes("CROSSOVER")) spec.style = "X-OVER " + spec.style;
+      }
+      spec.isCrossover = isCrossover;
+      return spec;
+    }
+
+    // =========================================================================
+    // 10. SINGLE, DOUBLE & TRIPLE DODGE FORMATIONS (MATHEMATICALLY VERIFIED)
+    // =========================================================================
+    const DODGE_SINGLES = {
+      roll: [
+        { label: "DUCK / ROLL", tilt:  0.00, xOff:  0.00, yOff: -0.09, len: 1.50 },
+        { label: "ROLL RIGHT",  tilt:  0.56, xOff: -0.08, yOff: -0.10, len: 1.48 },
+        { label: "ROLL LEFT",   tilt: -0.56, xOff:  0.08, yOff: -0.10, len: 1.48 }
+      ],
+      slip: [
+        { label: "SLIP RIGHT",  tilt:  1.57, xOff: -0.14, yOff: -0.14, len: 1.15 },
+        { label: "SLIP LEFT",   tilt:  1.57, xOff:  0.14, yOff: -0.14, len: 1.15 },
+        { label: "WEAVE RIGHT", tilt:  0.96, xOff: -0.11, yOff: -0.12, len: 1.38 },
+        { label: "WEAVE LEFT",  tilt: -0.96, xOff:  0.11, yOff: -0.12, len: 1.38 }
+      ]
+    };
+
+    const DODGE_MULTI_SIMULTANEOUS = [
+      {
+        label: "DOUBLE L-RIGHT  |  DUCK & SLIP",
+        bars: [
+          { tilt: 0.00, xOff:  0.00, yOff: -0.08, len: 1.50 },
+          { tilt: 1.57, xOff: -0.25, yOff: -0.18, len: 1.15 }
+        ]
+      },
+      {
+        label: "DOUBLE L-LEFT  |  DUCK & SLIP",
+        bars: [
+          { tilt: 0.00, xOff:  0.00, yOff: -0.08, len: 1.50 },
+          { tilt: 1.57, xOff:  0.25, yOff: -0.18, len: 1.15 }
+        ]
+      },
+      {
+        label: "DOUBLE X-CHEVRON  |  DUCK LOW",
+        bars: [
+          { tilt:  0.48, xOff: -0.10, yOff: -0.04, len: 1.42 },
+          { tilt: -0.48, xOff:  0.10, yOff: -0.04, len: 1.42 }
+        ]
+      },
+      {
+        label: "TWIN RAILS  |  HOLD CENTER",
+        bars: [
+          { tilt: 1.57, xOff: -0.28, yOff: -0.12, len: 1.25 },
+          { tilt: 1.57, xOff:  0.28, yOff: -0.12, len: 1.25 }
+        ]
+      },
+      {
+        label: "TRIPLE PORTAL  |  DUCK CENTER",
+        bars: [
+          { tilt: 0.00, xOff:  0.00, yOff: -0.05, len: 1.45 },
+          { tilt: 1.57, xOff: -0.32, yOff: -0.16, len: 1.20 },
+          { tilt: 1.57, xOff:  0.32, yOff: -0.16, len: 1.20 }
+        ]
+      },
+      {
+        label: "TRIPLE V-CAGE  |  CROUCH LOW",
+        bars: [
+          { tilt:  0.00, xOff:  0.00, yOff: -0.05, len: 1.50 },
+          { tilt:  1.08, xOff: -0.34, yOff: -0.16, len: 1.20 },
+          { tilt: -1.08, xOff:  0.34, yOff: -0.16, len: 1.20 }
+        ]
+      }
+    ];
+
+    const DODGE_MULTI_STAGGERED = [
+      {
+        label: "DOUBLE WAVE  |  SLIP R -> L",
+        bars: [
+          { tilt: 1.57, xOff: -0.14, yOff: -0.14, len: 1.15, zGap: 0.0 },
+          { tilt: 1.57, xOff:  0.14, yOff: -0.14, len: 1.15, zGap: 1.95 }
+        ]
+      },
+      {
+        label: "DOUBLE WAVE  |  WEAVE -> ROLL",
+        bars: [
+          { tilt:  0.56, xOff: -0.08, yOff: -0.10, len: 1.46, zGap: 0.0 },
+          { tilt: -0.56, xOff:  0.08, yOff: -0.10, len: 1.46, zGap: 2.05 }
+        ]
+      },
+      {
+        label: "TRIPLE WAVE  |  SLIP R-L-DUCK",
+        bars: [
+          { tilt: 1.57, xOff: -0.15, yOff: -0.14, len: 1.15, zGap: 0.0 },
+          { tilt: 1.57, xOff:  0.15, yOff: -0.14, len: 1.15, zGap: 1.85 },
+          { tilt: 0.00, xOff:  0.00, yOff: -0.09, len: 1.50, zGap: 3.70 }
+        ]
+      },
+      {
+        label: "TRIPLE WAVE  |  DIAG MATRIX",
+        bars: [
+          { tilt:  0.65, xOff: -0.08, yOff: -0.10, len: 1.45, zGap: 0.0 },
+          { tilt: -0.65, xOff:  0.08, yOff: -0.10, len: 1.45, zGap: 1.95 },
+          { tilt:  0.00, xOff:  0.00, yOff: -0.09, len: 1.50, zGap: 3.85 }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 11. ARENA STATE, COUNTDOWN, PAUSE, CALIBRATE & SPAWNERS
+    // =========================================================================
+    let activeSession = null;
+    let inXR = false;
+    let gameState = "idle"; // "idle" | "lobby" | "countdown" | "playing" | "paused" | "calibrate"
+    let calibReturnState = "lobby";
+    let resumeTimer = 0;
+    let lastResumeInt = 4;
+    let lockTimer = 0;
+
+    let countdownRemaining = 10.0;
+    let lastCountdownInt = 11;
+    let countdownPop = 0;
+    let fightBannerTimer = 0;
+    let gloveTapCooldown = 0;
+    let lastRoundClockSec = -1;
+
+    const anchorPos  = new THREE.Vector3();
+    const forwardDir = new THREE.Vector3(0, 0, -1);
+    const rightDir   = new THREE.Vector3(1, 0, 0);
+    const upVec      = new THREE.Vector3(0, 1, 0);
+
+    const activePads = [];
+    const dodgeLines = [];
+    const sparks     = [];
+
+    let drillQueue = [];
+    let spawnTimer = 0.6;
+    let drillsSinceDodge = 0;
+
+    function lockArenaToStance(xrCam) {
+      xrCam.getWorldPosition(anchorPos);
+      xrCam.getWorldDirection(forwardDir);
+      forwardDir.y = 0;
+      if (forwardDir.lengthSq() < 0.001) forwardDir.set(0, 0, -1);
+      forwardDir.normalize();
+      rightDir.crossVectors(forwardDir, upVec).normalize();
+
+      hudMesh.position.copy(anchorPos)
+        .addScaledVector(forwardDir, 1.50)
+        .add(new THREE.Vector3(0, 0.43, 0));
+      hudMesh.lookAt(anchorPos);
+      hudMesh.visible = true;
+    }
+
+    function clearArena() {
+      activePads.forEach((p) => scene.remove(p.root));
+      activePads.length = 0;
+      dodgeLines.forEach((b) => scene.remove(b.root));
+      dodgeLines.length = 0;
+    }
+
+    function setArenaObjectsVisible(vis) {
+      activePads.forEach((p) => { p.root.visible = vis; });
+      dodgeLines.forEach((b) => { b.root.visible = vis; });
+    }
+
+    function layoutLobbyPanels() {
+      placePanel(startPadBtn,  0.64,  0.000, -0.11);
+      placePanel(stancePadBtn, 0.66, -0.105, -0.24);
+      placePanel(roundPadBtn,  0.66,  0.105, -0.24);
+      placePanel(lobbyFitBtn,  0.68, -0.100, -0.35);
+      placePanel(lobbyQuitBtn, 0.68,  0.100, -0.35);
+      const xs = [-0.265, -0.088, 0.088, 0.265];
+      speedPadBtns.forEach((b, i) => placePanel(b, 0.68 - Math.abs(xs[i]) * 0.14, xs[i], 0.08));
+    }
+
+    function layoutPausePanels() {
+      placePanel(pauseResumeBtn,  0.64,  0.000,  0.02);
+      placePanel(pauseRestartBtn, 0.66, -0.105, -0.11);
+      placePanel(pauseLobbyBtn,   0.66,  0.105, -0.11);
+      placePanel(pauseFitBtn,     0.67, -0.105, -0.23);
+      placePanel(pauseQuitBtn,    0.67,  0.105, -0.23);
+    }
+
+    function layoutCalibPanels() {
+      placePanel(calModeBtn,  0.66, -0.19,  0.16);
+      placePanel(calDotsBtn,  0.66,  0.01,  0.16);
+      placePanel(calDoneBtn,  0.66,  0.20,  0.16);
+
+      placePanel(calYawDec,   0.65, -0.23,  0.05);
+      placePanel(calYawInc,   0.65, -0.08,  0.05);
+      placePanel(calPitchDec, 0.65,  0.08,  0.05);
+      placePanel(calPitchInc, 0.65,  0.23,  0.05);
+
+      placePanel(calRollDec,  0.65, -0.23, -0.05);
+      placePanel(calRollInc,  0.65, -0.08, -0.05);
+      placePanel(calDepthDec, 0.65,  0.08, -0.05);
+      placePanel(calDepthInc, 0.65,  0.23, -0.05);
+
+      placePanel(calUpDec,    0.66, -0.23, -0.15);
+      placePanel(calUpInc,    0.66, -0.08, -0.15);
+      placePanel(calSizeDec,  0.66,  0.08, -0.15);
+      placePanel(calSizeInc,  0.66,  0.23, -0.15);
+
+      placePanel(calResetBtn, 0.66,  0.00, -0.25);
+    }
+
+    function hideAllMenus() {
+      lobbyGroup.visible = false;
+      pauseGroup.visible = false;
+      calibGroup.visible = false;
+      stopPadBtn.group.visible = false;
+    }
+
+    function enterLobby(xrCam, showSummary = false, wasRoundComplete = false) {
+      clearArena();
+      lockArenaToStance(xrCam);
+      hideAllMenus();
+      gameState = "lobby";
+      countdownMesh.visible = false;
+      fightBannerTimer = 0;
+      resumeTimer = 0;
+      hudAlertTimer = 0;
+      hudGoldTimer = 0;
+
+      const isNewBest = showSummary ? savePersonalBest(score) : false;
+      speedMult = isEndlessMode() ? ENDLESS_LEVELS[0].mult : timedSpeedMult;
+      layoutLobbyPanels();
+      lobbyGroup.visible = true;
+      refreshLobbyVisuals();
+
+      if (showSummary && (hitsLanded > 0 || mittsMissed > 0 || dodges > 0)) {
+        const total = hitsLanded + mittsMissed;
+        const acc = total > 0 ? Math.round((hitsLanded / total) * 100) : 100;
+        const tag = wasRoundComplete ? "FINAL" : "LAST";
+        const lvlInfo = isEndlessMode() ? `  |  L${endlessLevel}` : "";
+        const bestTag = isNewBest ? "  ★ NEW BEST" : "";
+        updateHUD(`${tag}: ${score}  |  ACC ${acc}%${lvlInfo}${bestTag}`);
+      } else {
+        updateHUD("STRIKE START ROUND  |  OR GLOVE FIT");
+      }
+    }
+
+    function enterPause(xrCam) {
+      lockArenaToStance(xrCam);
+      hideAllMenus();
+      setArenaObjectsVisible(false);
+      countdownMesh.visible = false;
+      layoutPausePanels();
+      pauseGroup.visible = true;
+      gameState = "paused";
+      updateHUD("PAUSED  |  RESUME, RESTART OR QUIT");
+    }
+
+    function enterCalibrate(xrCam, returnTo) {
+      calibReturnState = returnTo;
+      lockArenaToStance(xrCam);
+      hideAllMenus();
+      setArenaObjectsVisible(false);
+      countdownMesh.visible = false;
+      layoutCalibPanels();
+      calibGroup.visible = true;
+      gameState = "calibrate";
+      refreshCalibVisuals();
+    }
+
+    function resumeFromPause(xrCam) {
+      hideAllMenus();
+      lockArenaToStance(xrCam);
+      placePanel(stopPadBtn, 0.72, -0.56, 0.28);
+      stopPadBtn.group.visible = true;
+
+      activePads.forEach((p) => {
+        if (!p.hit && p.dist < 1.1) {
+          const shift = 1.3 - p.dist;
+          p.dist += shift;
+          p.root.position.addScaledVector(forwardDir, shift);
+        }
+      });
+      dodgeLines.forEach((b) => {
+        if (b.dist < 1.4) {
+          const shift = 1.8 - b.dist;
+          b.dist += shift;
+          b.root.position.addScaledVector(forwardDir, shift);
+        }
+      });
+      setArenaObjectsVisible(true);
+
+      resumeTimer = 3.0;
+      lastResumeInt = 4;
+      countdownPop = 1.0;
+      countdownMesh.position.copy(anchorPos)
+        .addScaledVector(forwardDir, 1.40)
+        .add(new THREE.Vector3(0, -0.02, 0));
+      countdownMesh.lookAt(anchorPos);
+      countdownMesh.visible = true;
+      drawCountdownDial("3", "RESUMING", 1.0, true);
+      gameState = "playing";
+      updateHUD("RESUMING IN 3...");
+    }
+
+    function beginCountdown(xrCam) {
+      clearArena();
+      lockArenaToStance(xrCam);
+      hideAllMenus();
+
+      placePanel(stopPadBtn, 0.72, -0.56, 0.28);
+      stopPadBtn.group.visible = true;
+
+      countdownMesh.position.copy(anchorPos)
+        .addScaledVector(forwardDir, 1.40)
+        .add(new THREE.Vector3(0, -0.02, 0));
+      countdownMesh.lookAt(anchorPos);
+      countdownMesh.scale.setScalar(1.0);
+      countdownMesh.visible = true;
+
+      countdownRemaining = 10.0;
+      lastCountdownInt = 11;
+      countdownPop = 1.0;
+      fightBannerTimer = 0;
+      resumeTimer = 0;
+
+      gameState = "countdown";
+      playTripleRingBell();
+      drawCountdownDial("10", "PREPARE", 1.0, false);
+      updateHUD("PREPARE  |  TOUCH GLOVES & GET IN STANCE");
+    }
+
+    function startLiveRound(xrCam) {
+      clearArena();
+      lockArenaToStance(xrCam);
+
+      placePanel(stopPadBtn, 0.72, -0.56, 0.28);
+      stopPadBtn.group.visible = true;
+
+      countdownMesh.position.copy(anchorPos)
+        .addScaledVector(forwardDir, 1.40)
+        .add(new THREE.Vector3(0, -0.02, 0));
+      countdownMesh.lookAt(anchorPos);
+      countdownMesh.scale.setScalar(1.05);
+      drawCountdownDial("FIGHT", "HANDS UP", 1.0, false);
+      fightBannerTimer = 0.65;
+
+      endlessLevel = 1;
+      speedMult = isEndlessMode() ? ENDLESS_LEVELS[0].mult : timedSpeedMult;
+      score = 0; streak = 0; bestStreak = 0; dodges = 0;
+      hitsLanded = 0; mittsMissed = 0;
+      drillQueue = [];
+      spawnTimer = 0.45;
+      drillsSinceDodge = 0;
+      roundRemaining = ROUND_MODES[currentRoundIdx].sec;
+      lastRoundClockSec = Math.ceil(roundRemaining);
+      clapperPlayed = false;
+      resumeTimer = 0;
+
+      gameState = "playing";
+      playSingleRingBell();
+      updateHUD(isEndlessMode() ? "FIGHT!  |  LEVEL 1  MEDIUM" : "FIGHT!  KEEP YOUR GUARD UP");
+    }
+
+    function spawnFocusMitt(code) {
+      const diff = getActiveDifficulty();
+      const spec = resolvePunchSpec(code, diff);
+      const root = new THREE.Group();
+
+      const body = new THREE.Mesh(mittBodyGeo, charcoalLeatherMat);
+      root.add(body);
+
+      const basePipingMat = spec.isCrossover
+        ? crossoverPipingMat
+        : (spec.side === "left" ? leftPipingMat : rightPipingMat);
+      const piping = new THREE.Mesh(mittPipingGeo, basePipingMat);
+      root.add(piping);
+
+      const dot = new THREE.Mesh(mittDotGeo, spec.side === "left" ? leftDotMat : rightDotMat);
+      root.add(dot);
+      const dotStitch = new THREE.Mesh(mittDotStitchGeo, pipingStitchMat);
+      root.add(dotStitch);
+
+      const hood = new THREE.Mesh(mittHoodGeo, strapDarkMat);
+      hood.position.set(0, -0.015, -0.022);
+      root.add(hood);
+
+      const startDist = 3.45;
+      const targetPos = anchorPos.clone()
+        .addScaledVector(rightDir, spec.x)
+        .add(new THREE.Vector3(0, spec.y, 0));
+
+      root.position.copy(targetPos).addScaledVector(forwardDir, startDist);
+      root.lookAt(targetPos);
+
+      root.rotateY(spec.rotY);
+      root.rotateX(spec.rotX);
+      root.rotateZ(spec.rotZ);
+
+      root.scale.setScalar(0.45);
+      scene.add(root);
+
+      activePads.push({
+        root, body, piping, basePipingMat,
+        side: spec.side,
+        style: spec.style,
+        shotKind: spec.shotKind,
+        dist: startDist,
+        speed: PHYSICS.mittBaseSpeed * diff.mult,
+        hit: false,
+        popTimer: 0,
+        knockVel: new THREE.Vector3(),
+        spinVel: new THREE.Vector3()
+      });
+    }
+
+    function addDodgeBarMesh(pat, startDist, speed, waveObj) {
+      const root = new THREE.Group();
+      const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, pat.len, 10), lineOuterMat);
+      outer.rotation.z = Math.PI / 2;
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, pat.len, 8), lineCoreMat);
+      core.rotation.z = Math.PI / 2;
+
+      const capGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.04, 10);
+      capGeo.rotateZ(Math.PI / 2);
+      const capL = new THREE.Mesh(capGeo, emitterMat);
+      capL.position.x = -pat.len / 2;
+      const capR = new THREE.Mesh(capGeo, emitterMat);
+      capR.position.x = pat.len / 2;
+      root.add(outer, core, capL, capR);
+
+      const targetPos = anchorPos.clone()
+        .addScaledVector(rightDir, pat.xOff)
+        .add(new THREE.Vector3(0, pat.yOff, 0));
+      root.position.copy(targetPos).addScaledVector(forwardDir, startDist);
+      root.lookAt(targetPos);
+      root.rotateZ(pat.tilt);
+
+      scene.add(root);
+      dodgeLines.push({
+        root,
+        wave: waveObj,
+        halfLen: pat.len / 2,
+        dist: startDist,
+        speed,
+        hit: false,
+        cleared: false
+      });
+    }
+
+    function spawnDodgeWave(kind = "any") {
+      const diff = getActiveDifficulty();
+      const speed = PHYSICS.dodgeBaseSpeed * diff.mult;
+      const baseDist = 4.55;
+
+      if (Math.random() < diff.multiDodge) {
+        const useStaggered = Math.random() < 0.48;
+        if (useStaggered) {
+          const seq = DODGE_MULTI_STAGGERED[Math.floor(Math.random() * DODGE_MULTI_STAGGERED.length)];
+          playLineCue(true);
+          updateHUD(seq.label);
+          for (const bar of seq.bars) {
+            const w = { count: 1, label: seq.label, hit: false, clearedCount: 0, rewarded: false };
+            addDodgeBarMesh(bar, baseDist + bar.zGap, speed, w);
+          }
+          return 1.35;
+        } else {
+          const gate = DODGE_MULTI_SIMULTANEOUS[Math.floor(Math.random() * DODGE_MULTI_SIMULTANEOUS.length)];
+          const w = { count: gate.bars.length, label: gate.label, hit: false, clearedCount: 0, rewarded: false };
+          playLineCue(true);
+          updateHUD(gate.label);
+          for (const bar of gate.bars) {
+            addDodgeBarMesh(bar, baseDist, speed, w);
+          }
+          return 1.05;
+        }
+      }
+
+      const pool = kind === "roll" ? DODGE_SINGLES.roll
+                 : kind === "slip" ? DODGE_SINGLES.slip
+                 : [...DODGE_SINGLES.roll, ...DODGE_SINGLES.slip];
+      const pat = pool[Math.floor(Math.random() * pool.length)];
+      const w = { count: 1, label: pat.label, hit: false, clearedCount: 0, rewarded: false };
+      playLineCue(false);
+      updateHUD(`INCOMING  |  ${pat.label}`);
+      addDodgeBarMesh(pat, baseDist, speed, w);
+      return 0.86;
+    }
+
+    function spawnRestrainedImpact(pos, mat, count = 6) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(sparkGeo, mat);
+        m.position.copy(pos);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 2.5,
+          (Math.random() - 0.2) * 2.1,
+          (Math.random() - 0.5) * 2.5
+        );
+        scene.add(m);
+        sparks.push({ mesh: m, vel, life: 0, maxLife: 0.22 });
+      }
+    }
+
+    const _midPt = new THREE.Vector3();
+    const _relVel = new THREE.Vector3();
+    function checkGloveTap(dt) {
+      gloveTapCooldown = Math.max(0, gloveTapCooldown - dt);
+      if (gloveTapCooldown > 0 || !handState.left.active || !handState.right.active) return;
+      if (gloves.left.position.distanceTo(gloves.right.position) < 0.13) {
+        _relVel.subVectors(handState.left.vel, handState.right.vel);
+        if (_relVel.length() > 0.45) {
+          gloveTapCooldown = 0.38;
+          playGloveTap();
+          _midPt.lerpVectors(gloves.left.position, gloves.right.position, 0.5);
+          spawnRestrainedImpact(_midPt, goldSparkMat, 4);
+        }
+      }
+    }
+
+    const _ab = new THREE.Vector3();
+    const _ap = new THREE.Vector3();
+    const _cl = new THREE.Vector3();
+    function distPointToSegment(pt, a, b) {
+      _ab.subVectors(b, a);
+      _ap.subVectors(pt, a);
+      const lenSq = _ab.lengthSq();
+      const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, _ap.dot(_ab) / lenSq)) : 0;
+      _cl.copy(a).addScaledVector(_ab, t);
+      return pt.distanceTo(_cl);
+    }
+
+    function checkPanelHit(btn, dt, onHit) {
+      btn.cooldown = Math.max(0, btn.cooldown - dt);
+      if (btn.cooldown > 0) return false;
+      for (const side of ["left", "right"]) {
+        const hs = handState[side];
+        if (!hs.active) continue;
+        if (distPointToSegment(btn.group.position, hs.prevPos, hs.pos) < btn.radius + 0.045) {
+          btn.cooldown = 0.42;
+          onHit();
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function quitXR() {
+      if (activeSession) {
+        activeSession.end().catch(() => {});
+      }
+    }
+
+    // =========================================================================
+    // 12. DIRECT WEBXR LAUNCHER
+    // =========================================================================
+    async function launchXR(mode) {
+      unlockAudio();
+      arBtn.disabled = true;
+      vrBtn.disabled = true;
+      try {
+        log(`Requesting ${mode}...`);
+        const session = await navigator.xr.requestSession(mode, {
+          optionalFeatures: ["hand-tracking", "local-floor", "unbounded"]
+        });
+        activeSession = session;
+        session.addEventListener("end", () => {
+          activeSession = null;
+          inXR = false;
+          gameState = "idle";
+          clearArena();
+          hideAllMenus();
+          hudMesh.visible = false;
+          countdownMesh.visible = false;
+          fightBannerTimer = 0;
+          resumeTimer = 0;
+          overlay.style.display = "flex";
+          arBtn.disabled = false;
+          vrBtn.disabled = false;
+          log("Session ended.");
+        });
+        await renderer.xr.setSession(session);
+        overlay.style.display = "none";
+        inXR = true;
+        gameState = "idle";
+        lockTimer = 0.35;
+      } catch (err) {
+        log(`Failed (${mode}): ${err.name || ""} ${err.message || err}`);
+        arBtn.disabled = false;
+        vrBtn.disabled = false;
+      }
+    }
+
+    arBtn.onclick = () => launchXR("immersive-ar");
+    vrBtn.onclick = () => launchXR("immersive-vr");
+
+    (async () => {
+      if (!navigator.xr) {
+        log("WebXR unavailable. Open the HTTPS tunnel URL in HoloLens 2 Edge.");
+        return;
+      }
+      const arOk = await navigator.xr.isSessionSupported("immersive-ar").catch(() => false);
+      const vrOk = await navigator.xr.isSessionSupported("immersive-vr").catch(() => false);
+      arBtn.disabled = !arOk;
+      vrBtn.disabled = !vrOk;
+      log(`Ready (AR=${arOk}, VR=${vrOk}). Configure stance & round mode, then launch.`);
+    })();
+
+    // =========================================================================
+    // 13. MAIN RENDER & PHYSICS LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const headPos = new THREE.Vector3();
+    const localHead = new THREE.Vector3();
+
+    renderer.setAnimationLoop(() => {
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (inXR) {
+        const xrCam = renderer.xr.getCamera();
+        xrCam.getWorldPosition(headPos);
+
+        let hudNeedsRefresh = false;
+        if (hudAlertTimer > 0) {
+          hudAlertTimer = Math.max(0, hudAlertTimer - dt);
+          if (hudAlertTimer === 0) hudNeedsRefresh = true;
+        }
+        if (hudGoldTimer > 0) {
+          hudGoldTimer = Math.max(0, hudGoldTimer - dt);
+          if (hudGoldTimer === 0) hudNeedsRefresh = true;
+        }
+        if (hudNeedsRefresh) updateHUD();
+
+        handState.left.active = false;
+        handState.right.active = false;
+        for (const slot of slots) updateGloveFromHand(slot, dt);
+
+        if (gameState === "idle") {
+          lockTimer -= dt;
+          if (lockTimer <= 0) enterLobby(xrCam, false);
+        }
+
+        else if (gameState === "lobby") {
+          checkGloveTap(dt);
+          if (checkPanelHit(startPadBtn, dt, () => {
+            spawnRestrainedImpact(startPadBtn.group.position, goldSparkMat, 7);
+            beginCountdown(xrCam);
+          })) { renderer.render(scene, camera); return; }
+
+          checkPanelHit(stancePadBtn, dt, () => {
+            stance = stance === "orthodox" ? "southpaw" : "orthodox";
+            stanceBtns.forEach((b) => b.classList.toggle("active", b.dataset.stance === stance));
+            refreshLobbyVisuals();
+            playLeatherSmash(1.1, false, "jab");
+            updateHUD(`STANCE: ${stance.toUpperCase()}`);
+          });
+
+          checkPanelHit(roundPadBtn, dt, () => {
+            currentRoundIdx = (currentRoundIdx + 1) % ROUND_MODES.length;
+            roundBtns.forEach((b, i) => b.classList.toggle("active", i === currentRoundIdx));
+            speedMult = isEndlessMode() ? ENDLESS_LEVELS[0].mult : timedSpeedMult;
+            updateModeHints();
+            refreshLobbyVisuals();
+            playLeatherSmash(1.1, false, "jab");
+            updateHUD(isEndlessMode() ? "ENDLESS  |  L1 MEDIUM -> PRO" : `ROUND MODE: ${ROUND_MODES[currentRoundIdx].label}`);
+          });
+
+          if (checkPanelHit(lobbyFitBtn, dt, () => {
+            playLeatherSmash(1.0, false, "jab");
+            enterCalibrate(xrCam, "lobby");
+          })) { renderer.render(scene, camera); return; }
+
+          if (checkPanelHit(lobbyQuitBtn, dt, quitXR)) { renderer.render(scene, camera); return; }
+
+          for (let i = 0; i < speedPadBtns.length; i++) {
+            checkPanelHit(speedPadBtns[i], dt, () => {
+              if (isEndlessMode()) {
+                currentRoundIdx = 1;
+                roundBtns.forEach((b, ri) => b.classList.toggle("active", ri === currentRoundIdx));
+              }
+              setSpeedPreset(i);
+              playLeatherSmash(1.2, false, "cross");
+              updateHUD(`PACE: ${SPEED_PRESETS[i].name} (${timedSpeedMult.toFixed(2)}x)`);
+            });
+          }
+        }
+
+        else if (gameState === "paused") {
+          checkGloveTap(dt);
+          if (checkPanelHit(pauseResumeBtn, dt, () => {
+            playLeatherSmash(1.1, false, "jab");
+            resumeFromPause(xrCam);
+          })) { renderer.render(scene, camera); return; }
+
+          if (checkPanelHit(pauseRestartBtn, dt, () => {
+            spawnRestrainedImpact(pauseRestartBtn.group.position, goldSparkMat, 6);
+            beginCountdown(xrCam);
+          })) { renderer.render(scene, camera); return; }
+
+          if (checkPanelHit(pauseLobbyBtn, dt, () => {
+            playLeatherSmash(1.0, false, "jab");
+            enterLobby(xrCam, true, false);
+          })) { renderer.render(scene, camera); return; }
+
+          if (checkPanelHit(pauseFitBtn, dt, () => {
+            playLeatherSmash(1.0, false, "jab");
+            enterCalibrate(xrCam, "paused");
+          })) { renderer.render(scene, camera); return; }
+
+          if (checkPanelHit(pauseQuitBtn, dt, quitXR)) { renderer.render(scene, camera); return; }
+        }
+
+        else if (gameState === "calibrate") {
+          const nudge = (fn) => { fn(); saveCalib(); playLeatherSmash(0.95, false, "jab"); refreshCalibVisuals(); };
+          const modes = ["native", "wrist", "palm"];
+
+          checkPanelHit(calModeBtn, dt, () => nudge(() => {
+            const idx = modes.indexOf(CALIB.alignMode);
+            CALIB.alignMode = modes[(idx + 1) % modes.length];
+          }));
+          checkPanelHit(calDotsBtn, dt, () => nudge(() => { CALIB.showJointDots = !CALIB.showJointDots; }));
+          checkPanelHit(calYawDec,   dt, () => nudge(() => { CALIB.gloveYawDeg = Math.max(-48, CALIB.gloveYawDeg - 6); }));
+          checkPanelHit(calYawInc,   dt, () => nudge(() => { CALIB.gloveYawDeg = Math.min( 48, CALIB.gloveYawDeg + 6); }));
+          checkPanelHit(calPitchDec, dt, () => nudge(() => { CALIB.glovePitchDeg = Math.max(-48, CALIB.glovePitchDeg - 6); }));
+          checkPanelHit(calPitchInc, dt, () => nudge(() => { CALIB.glovePitchDeg = Math.min( 48, CALIB.glovePitchDeg + 6); }));
+          checkPanelHit(calRollDec,  dt, () => nudge(() => { CALIB.gloveRollDeg = Math.max(-48, CALIB.gloveRollDeg - 6); }));
+          checkPanelHit(calRollInc,  dt, () => nudge(() => { CALIB.gloveRollDeg = Math.min( 48, CALIB.gloveRollDeg + 6); }));
+          checkPanelHit(calDepthDec, dt, () => nudge(() => { CALIB.gloveForwardOffset = Math.min( 0.08, +(CALIB.gloveForwardOffset + 0.01).toFixed(3)); }));
+          checkPanelHit(calDepthInc, dt, () => nudge(() => { CALIB.gloveForwardOffset = Math.max(-0.08, +(CALIB.gloveForwardOffset - 0.01).toFixed(3)); }));
+          checkPanelHit(calUpDec,    dt, () => nudge(() => { CALIB.gloveDorsalOffset = Math.max(-0.06, +(CALIB.gloveDorsalOffset - 0.01).toFixed(3)); }));
+          checkPanelHit(calUpInc,    dt, () => nudge(() => { CALIB.gloveDorsalOffset = Math.min( 0.06, +(CALIB.gloveDorsalOffset + 0.01).toFixed(3)); }));
+          checkPanelHit(calSizeDec,  dt, () => nudge(() => { CALIB.gloveScale = Math.max(0.45, +(CALIB.gloveScale - 0.04).toFixed(2)); }));
+          checkPanelHit(calSizeInc,  dt, () => nudge(() => { CALIB.gloveScale = Math.min(0.85, +(CALIB.gloveScale + 0.04).toFixed(2)); }));
+          checkPanelHit(calResetBtn, dt, () => nudge(() => { Object.assign(CALIB, DEFAULT_CALIB); }));
+
+          if (checkPanelHit(calDoneBtn, dt, () => {
+            saveCalib();
+            playLeatherSmash(1.1, true, "cross");
+            if (calibReturnState === "paused") enterPause(xrCam);
+            else enterLobby(xrCam, false);
+          })) { renderer.render(scene, camera); return; }
+        }
+
+        else if (gameState === "countdown") {
+          checkGloveTap(dt);
+
+          if (checkPanelHit(stopPadBtn, dt, () => {
+            playLeatherSmash(1.0, false, "jab");
+            enterLobby(xrCam, false);
+          })) { renderer.render(scene, camera); return; }
+
+          countdownRemaining -= dt;
+          const sec = Math.ceil(countdownRemaining);
+
+          if (sec < lastCountdownInt && sec >= 1) {
+            lastCountdownInt = sec;
+            countdownPop = 1.0;
+            playCountdownTick(sec);
+            if (sec <= 3) updateHUD(`GET READY  |  ${sec}...`);
+          }
+
+          countdownPop = Math.max(0, countdownPop - dt * 4.5);
+          countdownMesh.scale.setScalar(1.0 + 0.16 * (countdownPop * countdownPop));
+
+          if (countdownRemaining <= 0) {
+            startLiveRound(xrCam);
+          } else {
+            const sub = sec <= 3 ? "GUARD UP" : "PREPARE";
+            drawCountdownDial(`${sec}`, sub, Math.max(0, countdownRemaining / 10.0), sec <= 3);
+          }
+        }
+
+        else if (gameState === "playing") {
+          if (checkPanelHit(stopPadBtn, dt, () => {
+            playLeatherSmash(1.0, false, "jab");
+            enterPause(xrCam);
+          })) { renderer.render(scene, camera); return; }
+
+          if (resumeTimer > 0) {
+            resumeTimer -= dt;
+            const rSec = Math.ceil(resumeTimer);
+            if (rSec < lastResumeInt && rSec >= 1) {
+              lastResumeInt = rSec;
+              countdownPop = 1.0;
+              playCountdownTick(rSec);
+            }
+            countdownPop = Math.max(0, countdownPop - dt * 4.5);
+            countdownMesh.scale.setScalar(1.0 + 0.15 * (countdownPop * countdownPop));
+            if (resumeTimer <= 0) {
+              countdownMesh.visible = false;
+              countdownMesh.scale.setScalar(1.0);
+              playSingleRingBell();
+              updateHUD("BOX!");
+            } else {
+              drawCountdownDial(`${rSec}`, "RESUMING", Math.max(0, resumeTimer / 3.0), true);
+            }
+            renderer.render(scene, camera);
+            return;
+          }
+
+          if (fightBannerTimer > 0) {
+            fightBannerTimer -= dt;
+            if (fightBannerTimer < 0.25) {
+              countdownMesh.scale.setScalar(Math.max(0.01, fightBannerTimer / 0.25));
+            }
+            if (fightBannerTimer <= 0) {
+              countdownMesh.visible = false;
+              countdownMesh.scale.setScalar(1.0);
+            }
+          }
+
+          if (!isEndlessMode()) {
+            roundRemaining -= dt;
+            const secNow = Math.ceil(roundRemaining);
+            if (!clapperPlayed && roundRemaining <= 10.0 && roundRemaining > 0) {
+              clapperPlayed = true;
+              hudGoldTimer = 1.0;
+              playTenSecClapper();
+              updateHUD("10 SECONDS  |  PUSH THE PACE!");
+            } else if (secNow !== lastRoundClockSec && roundRemaining > 0) {
+              lastRoundClockSec = secNow;
+              updateHUD();
+            }
+            if (roundRemaining <= 0) {
+              playTripleRingBell();
+              enterLobby(xrCam, true, true);
+              renderer.render(scene, camera);
+              return;
+            }
+          }
+
+          const diff = getActiveDifficulty();
+          speedMult = diff.mult;
+
+          spawnTimer -= dt;
+          if (spawnTimer <= 0) {
+            if (drillQueue.length === 0) {
+              drillsSinceDodge++;
+              if (drillsSinceDodge >= 2) {
+                drillsSinceDodge = 0;
+                const pauseAfter = spawnDodgeWave("any");
+                spawnTimer = pauseAfter / Math.sqrt(diff.mult);
+              } else {
+                const drill = DRILLS[Math.floor(Math.random() * DRILLS.length)];
+                drillQueue = drill.steps.slice();
+                updateHUD(isEndlessMode() ? `L${endlessLevel}  |  ${drill.name}` : `COMBO  |  ${drill.name}`);
+              }
+            }
+            if (drillQueue.length > 0) {
+              const step = drillQueue.shift();
+              if (step.dodge) {
+                const pauseAfter = spawnDodgeWave(step.dodge);
+                spawnTimer = pauseAfter / Math.sqrt(diff.mult);
+              } else {
+                spawnFocusMitt(step.p);
+                spawnTimer = step.d / (1.35 * Math.sqrt(diff.mult));
+              }
+            }
+          }
+
+          for (let i = activePads.length - 1; i >= 0; i--) {
+            const p = activePads[i];
+            if (p.hit) {
+              p.popTimer += dt;
+              p.knockVel.y -= 4.8 * dt;
+              p.root.position.addScaledVector(p.knockVel, dt);
+              p.root.rotation.x += p.spinVel.x * dt;
+              p.root.rotation.y += p.spinVel.y * dt;
+              p.root.scale.multiplyScalar(0.89);
+              if (p.popTimer > 0.22) {
+                scene.remove(p.root);
+                activePads.splice(i, 1);
+              }
+              continue;
+            }
+
+            p.dist -= p.speed * dt;
+            p.root.position.addScaledVector(forwardDir, -p.speed * dt);
+            const scaleT = Math.min(1.0, 0.45 + (3.45 - p.dist) * 0.40);
+            p.root.scale.setScalar(scaleT);
+
+            const inZone = p.dist < 0.94 && p.dist > 0.22;
+            p.piping.material = inZone ? sweetPipingMat : p.basePipingMat;
+
+            const hs = handState[p.side];
+            if (hs.active && p.dist < 1.38 && p.dist > -0.25) {
+              const hitDist = distPointToSegment(p.root.position, hs.prevPos, hs.pos);
+              const punchSpeed = hs.vel.length();
+
+              if (hitDist < PHYSICS.hitboxRadius && punchSpeed > PHYSICS.minPunchSpeed) {
+                p.hit = true;
+                p.body.material = hitFlashMat;
+                p.knockVel.copy(hs.vel).multiplyScalar(0.85).addScaledVector(forwardDir, 2.5);
+                p.spinVel.set((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, 0);
+
+                hitsLanded++;
+                streak++;
+                if (streak > bestStreak) bestStreak = streak;
+
+                const isBullseye = hitDist < PHYSICS.bullseyeRadius;
+                const power = Math.min(punchSpeed, 4.4);
+                const pts = Math.round((isBullseye ? 20 : 15) * Math.min(streak, 10) * power);
+                score += pts;
+
+                playLeatherSmash(punchSpeed, isBullseye, p.shotKind);
+                spawnRestrainedImpact(
+                  p.root.position,
+                  isBullseye ? goldSparkMat : (p.side === "left" ? leftSparkMat : rightSparkMat),
+                  punchSpeed > 2.2 ? 9 : 5
+                );
+
+                if (isEndlessMode()) {
+                  const newLvl = computeEndlessLevel(hitsLanded);
+                  if (newLvl > endlessLevel) {
+                    endlessLevel = newLvl;
+                    const nd = getActiveDifficulty();
+                    speedMult = nd.mult;
+                    hudGoldTimer = 1.15;
+                    playLevelUpChime();
+                    updateHUD(`LEVEL ${endlessLevel}  |  ${nd.name}  (${nd.mult.toFixed(2)}x)`);
+                    continue;
+                  }
+                }
+
+                if (streak > 0 && streak % 5 === 0) {
+                  hudGoldTimer = 0.65;
+                  playStreakCue();
+                  updateHUD(`${streak} HIT STREAK  |  ${p.style}  +${pts}`);
+                } else {
+                  const grade = isBullseye ? "CENTER" : (punchSpeed > 2.4 ? "HEAVY" : "CLEAN");
+                  updateHUD(`${p.style}  |  ${grade}  ${punchSpeed.toFixed(1)} m/s`);
+                }
+                continue;
+              }
+            }
+
+            if (p.dist < -0.28) {
+              mittsMissed++;
+              streak = 0;
+              playMissWhiff();
+              updateHUD(`MISSED ${p.style}`);
+              scene.remove(p.root);
+              activePads.splice(i, 1);
+            }
+          }
+
+          for (let i = dodgeLines.length - 1; i >= 0; i--) {
+            const b = dodgeLines[i];
+            b.dist -= b.speed * dt;
+            b.root.position.addScaledVector(forwardDir, -b.speed * dt);
+
+            if (!b.hit && Math.abs(b.dist) < 0.42) {
+              b.root.updateMatrixWorld();
+              localHead.copy(headPos);
+              b.root.worldToLocal(localHead);
+
+              if (Math.abs(localHead.z) < 0.17 &&
+                  Math.abs(localHead.y) < 0.13 &&
+                  Math.abs(localHead.x) < (b.halfLen + 0.085)) {
+                b.hit = true;
+                if (!b.wave.hit) {
+                  b.wave.hit = true;
+                  streak = 0;
+                  hudAlertTimer = 0.48;
+                  playLineClip();
+                  updateHUD(`CLIPPED  |  ${b.wave.label}`);
+                }
+              }
+            }
+
+            if (!b.cleared && b.dist < -0.14) {
+              b.cleared = true;
+              b.wave.clearedCount++;
+              if (!b.wave.hit && !b.wave.rewarded && b.wave.clearedCount >= b.wave.count) {
+                b.wave.rewarded = true;
+                dodges += b.wave.count;
+                const bonus = b.wave.count * 50;
+                score += bonus;
+                playWhipDodge(b.wave.count);
+                const prefix = b.wave.count === 3 ? "TRIPLE DODGE"
+                             : b.wave.count === 2 ? "DOUBLE DODGE"
+                             : "CLEAN DODGE";
+                updateHUD(`${prefix}  |  +${bonus}`);
+              }
+            }
+
+            if (b.dist < -0.52) {
+              scene.remove(b.root);
+              dodgeLines.splice(i, 1);
+            }
+          }
+        }
+
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i];
+          s.life += dt;
+          const t = s.life / s.maxLife;
+          if (t >= 1) {
+            scene.remove(s.mesh);
+            sparks.splice(i, 1);
+            continue;
+          }
+          s.vel.y -= 5.5 * dt;
+          s.mesh.position.addScaledVector(s.vel, dt);
+          s.mesh.scale.setScalar(1 - t);
+        }
+      }
+
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
